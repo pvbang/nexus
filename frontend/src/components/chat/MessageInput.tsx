@@ -164,8 +164,8 @@ export function MessageInput({
   const resolvedPlaceholder =
     placeholder ??
     (attachedFiles.length > 0
-      ? 'Mô tả yêu cầu cho tài liệu đính kèm...'
-      : 'Nhập yêu cầu - agents sẽ làm mọi thứ...')
+      ? 'Describe what you want to do with the attached files...'
+      : 'Enter your request — agents will handle the rest...')
 
   return (
     <div onDrop={onDrop} onDragOver={handleDragOver}>
@@ -181,7 +181,7 @@ export function MessageInput({
           <div className="flex items-center gap-1.5 mb-1.5">
             <Paperclip className="w-3.5 h-3.5 text-text-muted dark:text-gray-500" />
             <span className="text-[11px] font-semibold text-text-muted dark:text-gray-500 uppercase tracking-wider">
-              {attachedFiles.length} file{attachedFiles.length > 1 ? 's' : ''} đính kèm
+              {attachedFiles.length} file{attachedFiles.length > 1 ? 's' : ''} attached
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -238,7 +238,7 @@ export function MessageInput({
               'dark:bg-[#1e1e35] dark:text-gray-400 dark:hover:bg-[#2a2a45] dark:hover:text-gray-200',
               'disabled:opacity-30 disabled:cursor-not-allowed',
             )}
-            title="Đính kèm tài liệu"
+            title="Attach files"
           >
             {isUploading
               ? <Loader2 className="w-[18px] h-[18px] animate-spin" />
@@ -299,7 +299,7 @@ export function MessageInput({
                   ? 'bg-[#1a1a2e] text-white hover:bg-[#2a2a3e] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb] cursor-pointer'
                   : 'bg-gray-300 dark:bg-gray-700 text-gray-500 dark:text-gray-400 opacity-50 cursor-not-allowed',
               )}
-              title={isOverLimit ? 'Vượt giới hạn ký tự cho phép' : isProcessing ? 'Đang xử lý...' : (!value.trim() && attachedFiles.length === 0) ? 'Nhập tin nhắn trước' : 'Gửi tin nhắn (Enter)'}
+              title={isOverLimit ? 'Character limit exceeded' : isProcessing ? 'Processing...' : (!value.trim() && attachedFiles.length === 0) ? 'Enter a message first' : 'Send message (Enter)'}
             >
               <Send className="w-[18px] h-[18px]" strokeWidth={2} />
             </button>
@@ -318,7 +318,7 @@ export function MessageInput({
                 charLevel === 'limit' && 'text-red-600 dark:text-red-400 font-semibold',
               )}
             >
-              {formatCharCount(value.length)} / {formatCharCount(CHAR_LIMITS.LIMIT)} ký tự
+              {formatCharCount(value.length)} / {formatCharCount(CHAR_LIMITS.LIMIT)} chars
             </span>
             <span
               className={cn(
@@ -328,9 +328,9 @@ export function MessageInput({
                 charLevel === 'limit' && 'text-red-600 dark:text-red-400 font-semibold',
               )}
             >
-              {charLevel === 'warning' && 'Văn bản dài sẽ được xử lý từng phần'}
-              {charLevel === 'danger' && 'Gần đạt giới hạn'}
-              {charLevel === 'limit' && 'Vượt giới hạn cho phép'}
+              {charLevel === 'warning' && 'Long text will be processed in chunks'}
+              {charLevel === 'danger' && 'Approaching character limit'}
+              {charLevel === 'limit' && 'Character limit exceeded'}
             </span>
           </div>
         )}

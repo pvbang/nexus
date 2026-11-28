@@ -70,11 +70,6 @@ def _is_public_tunnel(url: str) -> bool:
     return any(m in low for m in _PUBLIC_TUNNEL_MARKERS)
 
 
-def _is_public_tunnel(url: str) -> bool:
-    low = url.lower()
-    return any(m in low for m in _PUBLIC_TUNNEL_MARKERS)
-
-
 def extract_preview_urls(text: str) -> list[str]:
     """Return reachable preview URLs found in ``text``, best-first, de-duplicated.
 

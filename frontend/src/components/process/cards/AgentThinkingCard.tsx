@@ -41,10 +41,10 @@ function detectThinkingType(content: string): {
   if (lower.includes('plan') || lower.includes('step') || lower.includes('approach')) {
     return { icon: ClipboardList, label: 'Planning', accentColor: 'text-blue-500' }
   }
-  if (lower.includes('decision') || lower.includes('choose') || lower.includes('select') || lower.includes('quyết định')) {
+  if (lower.includes('decision') || lower.includes('choose') || lower.includes('select')) {
     return { icon: Target, label: 'Decision', accentColor: 'text-amber-500' }
   }
-  if (lower.includes('analyz') || lower.includes('phân tích') || lower.includes('consider') || lower.includes('evaluat')) {
+  if (lower.includes('analyz') || lower.includes('consider') || lower.includes('evaluat')) {
     return { icon: Lightbulb, label: 'Analysis', accentColor: 'text-emerald-500' }
   }
   return { icon: Brain, label: 'Thinking', accentColor: 'text-purple-500' }

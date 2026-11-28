@@ -140,7 +140,7 @@ function ContentPreview({
   expanded: boolean
 }) {
   // Detect if content looks like markdown
-  const isMarkdown = /^#+\s|^\-\s|\*\*|```|^\d+\.\s/m.test(content)
+  const isMarkdown = /^#+\s|^-\s|\*\*|```|^\d+\.\s/m.test(content)
 
   if (isMarkdown && expanded) {
     return (

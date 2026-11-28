@@ -526,20 +526,20 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     })
     try {
       localStorage.removeItem(`nexus_last_seq_${sessionId}`)
-      const taskMapRaw = localStorage.getItem('mekongai_session_task_map')
+      const taskMapRaw = localStorage.getItem('nexus_session_task_map')
       if (taskMapRaw) {
         const taskMap = JSON.parse(taskMapRaw)
         if (taskMap && typeof taskMap === 'object') {
           delete taskMap[sessionId]
-          localStorage.setItem('mekongai_session_task_map', JSON.stringify(taskMap))
+          localStorage.setItem('nexus_session_task_map', JSON.stringify(taskMap))
         }
       }
-      const stageMapRaw = localStorage.getItem('mekongai_session_stage_map')
+      const stageMapRaw = localStorage.getItem('nexus_session_stage_map')
       if (stageMapRaw) {
         const stageMap = JSON.parse(stageMapRaw)
         if (stageMap && typeof stageMap === 'object') {
           delete stageMap[sessionId]
-          localStorage.setItem('mekongai_session_stage_map', JSON.stringify(stageMap))
+          localStorage.setItem('nexus_session_stage_map', JSON.stringify(stageMap))
         }
       }
     } catch { /* best-effort cleanup */ }

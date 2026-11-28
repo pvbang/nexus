@@ -72,7 +72,7 @@ def _combine_output(result: Any) -> str:
 
 
 async def handle_execute_command(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Chạy shell command trong sandbox với dangerous command detection.
+    """Run a shell command in the sandbox with dangerous-command detection.
 
     Supports optional ``cwd`` parameter to set working directory before execution.
     """
@@ -170,7 +170,7 @@ async def handle_execute_command(params: dict[str, Any], **kwargs: Any) -> dict[
 
 
 async def handle_execute_code(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Execute code trong sandbox với workspace persistence và package support."""
+    """Execute code in the sandbox with workspace persistence and package support."""
     language = params.get("language", "python")
     code = params.get("code", "")
     timeout = min(params.get("timeout", 30), 300)  # Extended max 300s

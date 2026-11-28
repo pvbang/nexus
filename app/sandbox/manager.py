@@ -1,15 +1,15 @@
 """
 Nexus - Sandbox Manager.
 
-Quản lý thực thi code an toàn qua Docker containers.
-Lấy cảm hứng từ IronClaw WASM Sandbox.
+Manages isolated code execution via Docker containers.
+Inspired by WASM/container sandbox isolation patterns.
 
 Features:
-- DockerSandboxConfig dataclass cho cấu hình chi tiết
+- DockerSandboxConfig dataclass for fine-grained container settings
 - Security: no-new-privileges, cap-drop ALL, user=nobody
 - Resource limits: memory, CPU, PIDs
 - Network isolation, read-only rootfs, tmpfs
-- Health check và image management
+- Health checks and image management
 """
 
 import asyncio
@@ -39,7 +39,7 @@ settings = get_settings()
 
 @dataclass
 class DockerSandboxConfig:
-    """Cấu hình chi tiết cho Docker sandbox container."""
+    """Detailed configuration for a Docker sandbox container."""
 
     image: str = "python:3.12-slim"
     memory_limit: str = "1g"  # Upgraded: agents need more RAM for builds/tools
@@ -60,7 +60,7 @@ class DockerSandboxConfig:
 
 
 class SandboxResult:
-    """Kết quả thực thi trong sandbox."""
+    """Result returned by sandbox execution."""
 
     def __init__(
         self,
@@ -227,11 +227,11 @@ def _is_windows_dev_mode() -> bool:
 
 class SandboxManager:
     """
-    Quản lý sandbox execution.
+    Manages isolated sandbox execution.
 
-    Hỗ trợ:
-    - Docker container isolation với security hardening
-    - IronClaw WASM sandbox (nếu enabled)
+    Supports:
+    - Docker container isolation with security hardening
+    - WASM sandbox (when enabled)
     - Resource limits (CPU, memory, network, PIDs)
     - Timeout enforcement
     - Health check & image management
@@ -282,17 +282,17 @@ class SandboxManager:
         sandbox_config: Optional[DockerSandboxConfig] = None,
     ) -> SandboxResult:
         """
-        Thực thi code trong sandbox.
+        Execute code inside the sandbox.
 
-        Ưu tiên: IronClaw WASM → Docker (if not inside container) → Process isolation.
+        Priority: WASM → Docker (when not inside container) → Process isolation.
 
         Args:
-            language: Ngôn ngữ (python, javascript, bash).
-            code: Source code cần thực thi.
-            timeout: Timeout giây.
-            memory_limit: Giới hạn memory (e.g. "256m").
-            network_enabled: Cho phép network access.
-            sandbox_config: Cấu hình sandbox tùy chỉnh (override defaults).
+            language: Programming language (python, javascript, bash).
+            code: Source code to execute.
+            timeout: Timeout in seconds.
+            memory_limit: Memory limit (e.g. "256m").
+            network_enabled: Whether to allow outbound network access.
+            sandbox_config: Custom sandbox configuration overriding defaults.
         """
         if self.ironclaw_enabled:
             return await self._execute_ironclaw(language, code, timeout)
@@ -367,14 +367,14 @@ class SandboxManager:
         config: DockerSandboxConfig,
     ) -> SandboxResult:
         """
-        Thực thi code trong Docker container với security hardening.
+        Execute code inside a hardened Docker container.
 
         Security features (applied in this method):
         - --security-opt=no-new-privileges  (no setuid privilege escalation)
         - --cap-drop=ALL then re-add only NET_RAW/NET_BIND_SERVICE (pentest + servers)
         - --pids-limit, --memory, --cpu-quota  (resource limits)
         - --network=none khi disabled
-        - --read-only rootfs + tmpfs cho /tmp khi config bật
+        - --read-only rootfs + tmpfs for /tmp when enabled
         Note: runs as --user=root inside the container by design so agents can install
         packages and write freely; the container itself is the throwaway boundary.
         """
@@ -522,10 +522,10 @@ class SandboxManager:
 
     async def _ensure_sandbox_image(self, image: str) -> bool:
         """
-        Pull Docker image nếu chưa tồn tại locally.
+        Pull the Docker image if it is not present locally.
 
         Returns:
-            True nếu image sẵn sàng, False nếu pull thất bại.
+            True if the image is ready, False if pull failed.
         """
         try:
             # Check if image exists locally
@@ -573,7 +573,7 @@ class SandboxManager:
         """
         List available sandbox configurations.
 
-        Returns danh sách các preset configs + default config hiện tại.
+        Return preset configurations along with the active default config.
         """
         configs: list[dict[str, Any]] = []
 
@@ -608,7 +608,7 @@ class SandboxManager:
         """
         Check Docker daemon accessibility and sandbox readiness.
 
-        Returns dict với:
+        Returns a dictionary containing:
         - docker_available: bool
         - docker_version: str
         - sandbox_image_ready: bool
@@ -722,7 +722,7 @@ class SandboxManager:
         code: str,
         timeout: int,
     ) -> SandboxResult:
-        """Fallback: thực thi trong subprocess (less secure).
+        """Fallback: execute in a local subprocess (reduced isolation).
 
         WARNING: This mode has NO security isolation. Only use in development
         or when Docker sandbox is unavailable.
@@ -802,13 +802,13 @@ class SandboxManager:
         """
         Execute command trong project directory (persistent workspace).
 
-        Khác với execute_code() thông thường:
-        - Command chạy TRONG project directory (cd vào trước)
-        - File system changes persist (không bị cleanup)
-        - Có thể truy cập node_modules, venv, etc.
-        - Dùng cho: npm install, npm run build, pytest, dev server, etc.
+        Unlike standard execute_code():
+        - Command runs inside the project directory
+        - Filesystem changes persist (no temp cleanup)
+        - Can access node_modules, venv, and project tooling
+        - Intended for: npm install, npm run build, pytest, dev servers, etc.
 
-        Security: Vẫn có timeout và basic command validation.
+        Security: Enforces timeouts and command safety validation.
         """
         logger.info(
             "execute_in_project",

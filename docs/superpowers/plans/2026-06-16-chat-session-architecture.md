@@ -1,32 +1,32 @@
-# Hợp nhất kiến trúc phiên /chat — Implementation Plan
+# Unified `/chat` Session Architecture — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Use subagent-driven development or sequential plan execution to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Loại bỏ sự chồng chéo 3 kênh giao event và 3 nguồn `is_running`, biến DB thành nguồn sự thật duy nhất, để giao diện /chat ổn định khi reload, đa tab, và hiển thị lịch sử/event.
+**Goal:** Eliminate overlapping event delivery across three channels and three conflicting `is_running` sources by making the database the single source of truth, ensuring `/chat` remains stable across reloads, multi-tab sessions, and historical/live event rendering.
 
-**Architecture:** DB polling (`useTaskPolling`) là kênh DUY NHẤT đẩy event vào store. WS (`useResilientChat`) giáng cấp thành "chuông báo" (chỉ kích hoạt fetch, không đẩy event). Backend `/sessions/{id}/state` lấy DB terminal event làm trọng tài. Persistence key theo `taskId`. `executionStore` là nguồn render duy nhất.
+**Architecture:** Database polling (`useTaskPolling`) is the SOLE channel pushing events into the store. WebSocket (`useResilientChat`) is demoted to a "doorbell" (only wakes polling; never pushes events). Backend `/sessions/{id}/state` treats DB terminal events as the sole arbiter. Process persistence keys by `taskId`. `executionStore` is the single rendering source.
 
-**Tech Stack:** React 18 + Zustand + Vitest (frontend); FastAPI + SQLAlchemy async + pytest-asyncio (backend).
+**Tech Stack:** React 19 + Zustand + Vitest (frontend); FastAPI + SQLAlchemy async + pytest-asyncio (backend).
 
-**Lệnh kiểm chứng:**
-- Frontend test: `cd frontend && npm run test`
-- Frontend typecheck/build: `cd frontend && npm run build`
-- Frontend lint: `cd frontend && npm run lint`
-- Backend test: `pytest tests/ -v`
+**Verification Commands:**
+- Frontend tests: `npm run test --prefix frontend`
+- Frontend typecheck/build: `npm run build --prefix frontend`
+- Frontend lint: `npm run lint --prefix frontend`
+- Backend tests: `pytest tests/ -v`
 
-**Quy ước message gửi (đã verify):** message gửi qua `POST /chat/send` (`sendChatMessage`, ChatPanel.tsx:2428), KHÔNG qua WS. Không được phá đường này.
+**Verified Message Send Contract:** User messages are sent via `POST /chat/send` (`sendChatMessage` in `ChatPanel.tsx`), NOT over WebSocket. Do not break this path.
 
 ---
 
-## GIAI ĐOẠN A — BACKEND: single source of truth + vá silent-death
+## PHASE A — BACKEND: Single Source of Truth + Patch Silent-Death
 
-### Task A1: `/sessions/{id}/state` — DB terminal event là trọng tài
+### Task A1: `/sessions/{id}/state` — DB Terminal Event Is Sole Arbiter
 
 **Files:**
-- Modify: `app/api/v1/endpoints/session_state.py` (hàm xử lý GET state, ~dòng 85-218)
+- Modify: `app/api/v1/endpoints/session_state.py` (GET state handler)
 - Test: `tests/api/test_session_state.py`
 
-- [ ] **Step 1: Viết test thất bại** — task có terminal event trong DB nhưng memory vẫn báo running → `is_running` phải = false.
+- [ ] **Step 1: Write failing test** — when a task has a terminal event in DB while in-memory state still reports running, `is_running` must be `False`.
 
 ```python
 # tests/api/test_session_state.py
@@ -35,24 +35,23 @@ from httpx import AsyncClient
 
 @pytest.mark.asyncio
 async def test_db_terminal_event_overrides_memory(client: AsyncClient, seed_session_with_terminal_event):
-    """DB có task_completed → is_running=false dù _running_tasks còn entry."""
-    session_id = seed_session_with_terminal_event  # fixture: ghi task_completed vào task_events + để 1 RunningTask 'running' trong runner
+    """DB has task_completed -> is_running=False even if _running_tasks still has an entry."""
+    session_id = seed_session_with_terminal_event
     res = await client.get(f"/api/v1/sessions/{session_id}/state")
     assert res.status_code == 200
     body = res.json()
     assert body["is_running"] is False
 ```
 
-- [ ] **Step 2: Chạy test, xác nhận FAIL**
+- [ ] **Step 2: Run test to verify failure**
 
 Run: `pytest tests/api/test_session_state.py::test_db_terminal_event_overrides_memory -v`
-Expected: FAIL (hiện memory thắng → is_running=true)
+Expected: FAIL (memory currently wins -> `is_running=True`).
 
-- [ ] **Step 3: Sửa logic state** — thêm bước đầu tiên: query terminal event mới nhất cho task mới nhất của session; nếu có → trả `is_running=false` ngay, trước khi xét memory.
+- [ ] **Step 3: Fix state handler** — first query the latest terminal event for the session's newest task; if present, return `is_running=False` immediately before consulting in-memory state.
 
 ```python
-# Trong handler, TRƯỚC khi đọc runner.get_active_task:
-# Tìm task mới nhất của session
+# Inside handler, BEFORE reading runner.get_active_task:
 latest = await db.execute(
     select(TaskModel).where(TaskModel.session_id == session_id)
     .order_by(TaskModel.created_at.desc()).limit(1)
@@ -67,18 +66,20 @@ if latest_task:
     )
     if term.scalar_one_or_none() is not None:
         return SessionStateResponse(
-            session_id=session_id, is_running=False,
-            task_id=latest_task.id, task_status=latest_task.status,
-            # ... các field còn lại lấy từ latest_task / giá trị mặc định như code hiện có
+            session_id=session_id,
+            is_running=False,
+            task_id=latest_task.id,
+            task_status=latest_task.status,
+            # ... remaining fields populated from latest_task / defaults
         )
 ```
 
-- [ ] **Step 4: Chạy test, xác nhận PASS**
+- [ ] **Step 4: Run test to verify pass**
 
 Run: `pytest tests/api/test_session_state.py::test_db_terminal_event_overrides_memory -v`
-Expected: PASS
+Expected: PASS.
 
-- [ ] **Step 5: Nâng ngưỡng stale heartbeat** — đổi `_STALE_HEARTBEAT_SECONDS = 60` → `90` (session_state.py), thêm `logger.warning` khi rơi vào nhánh heartbeat-fallback (nghi chết thầm).
+- [ ] **Step 5: Raise stale heartbeat threshold** — change `_STALE_HEARTBEAT_SECONDS = 60` -> `90` in `session_state.py`, and add `logger.warning` when entering the heartbeat-fallback branch (suspected silent death).
 
 - [ ] **Step 6: Commit**
 
@@ -89,18 +90,18 @@ git commit -m "fix(backend): DB terminal event is sole arbiter for is_running"
 
 ---
 
-### Task A2: Đảm bảo terminal event LUÔN persist (vá silent-death)
+### Task A2: Guarantee Terminal Events ALWAYS Persist (Patch Silent-Death)
 
 **Files:**
-- Modify: `app/core/task_runner.py` (khối terminal-emit ~dòng 1289-1309, `except Exception: pass`)
+- Modify: `app/core/task_runner.py` (terminal-emit block with silent `except Exception: pass`)
 - Test: `tests/core/test_task_runner_terminal.py`
 
-- [ ] **Step 1: Viết test thất bại** — khi broadcast WS lỗi, persist terminal event vào DB vẫn phải xảy ra.
+- [ ] **Step 1: Write failing test** — when WebSocket broadcast fails, persisting the terminal event to DB must still occur.
 
 ```python
 # tests/core/test_task_runner_terminal.py
 import pytest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 @pytest.mark.asyncio
 async def test_terminal_persists_even_when_broadcast_fails(task_runner, running_task):
@@ -110,15 +111,15 @@ async def test_terminal_persists_even_when_broadcast_fails(task_runner, running_
             persisted.append(event["event_type"])
         with patch.object(task_runner, "_persist_event", side_effect=fake_persist):
             await task_runner._finalize_terminal(running_task, "task_completed", {})
-    assert "task_completed" in persisted  # persist KHÔNG bị broadcast lỗi chặn
+    assert "task_completed" in persisted
 ```
 
-- [ ] **Step 2: Chạy test, xác nhận FAIL**
+- [ ] **Step 2: Run test to verify failure**
 
 Run: `pytest tests/core/test_task_runner_terminal.py -v`
-Expected: FAIL (`_finalize_terminal` chưa tồn tại / broadcast lỗi chặn persist)
+Expected: FAIL (`_finalize_terminal` not yet defined / broadcast error blocks persistence).
 
-- [ ] **Step 3: Tách thành `_finalize_terminal`** — persist TRƯỚC, broadcast SAU, mỗi cái try/catch riêng; persist lỗi → log ERROR + 1 lần retry, KHÔNG nuốt im.
+- [ ] **Step 3: Extract `_finalize_terminal`** — persist FIRST, broadcast SECOND, with separate try/except blocks; log ERROR and retry once on persist failure instead of swallowing silently.
 
 ```python
 async def _finalize_terminal(self, running, event_type: str, data: dict) -> None:
@@ -126,27 +127,31 @@ async def _finalize_terminal(self, running, event_type: str, data: dict) -> None
         return
     running._terminal_emitted = True
     event = {"event_type": event_type, "data": data, "task_id": running.task_id}
-    # 1) PERSIST trước (chân lý cho frontend polling) — bắt buộc, có retry
+    # 1) PERSIST first (source of truth for frontend polling) — mandatory, with 1 retry
     for attempt in range(2):
         try:
             await self._persist_event(running.session_id, event)
             break
         except Exception:
-            self.logger.error("CRITICAL: terminal persist failed (attempt %d) task=%s",
-                               attempt + 1, running.task_id, exc_info=True)
-    # 2) BROADCAST sau (best-effort, lỗi không ảnh hưởng chân lý DB)
+            self.logger.error(
+                "CRITICAL: terminal persist failed (attempt %d) task=%s",
+                attempt + 1,
+                running.task_id,
+                exc_info=True,
+            )
+    # 2) BROADCAST second (best-effort; errors never affect DB truth)
     try:
         await self._emit_event(running.session_id, event)
     except Exception:
         self.logger.warning("terminal broadcast failed task=%s", running.task_id, exc_info=True)
 ```
 
-- [ ] **Step 4: Thay mọi chỗ emit terminal** trong task_runner (success/failed/cancelled/crashed paths) gọi `_finalize_terminal(...)` thay vì khối cũ.
+- [ ] **Step 4: Replace all terminal emit sites** in `task_runner` (success/failed/cancelled/crashed paths) to call `_finalize_terminal(...)`.
 
-- [ ] **Step 5: Chạy test, xác nhận PASS**
+- [ ] **Step 5: Run test to verify pass**
 
 Run: `pytest tests/core/test_task_runner_terminal.py -v`
-Expected: PASS
+Expected: PASS.
 
 - [ ] **Step 6: Commit**
 
@@ -157,13 +162,13 @@ git commit -m "fix(backend): always persist terminal event before broadcast (no 
 
 ---
 
-### Task A3: Watchdog backend quét task treo
+### Task A3: Backend Watchdog Sweeping Stale Executing Tasks
 
 **Files:**
-- Modify: `app/core/task_runner.py` (thêm coroutine nền + đăng ký ở startup)
+- Modify: `app/core/task_runner.py` (background coroutine + startup registration)
 - Test: `tests/core/test_task_runner_watchdog.py`
 
-- [ ] **Step 1: Viết test thất bại** — task DB `executing` với heartbeat quá hạn → watchdog đánh dấu failed + ghi terminal event.
+- [ ] **Step 1: Write failing test** — DB task stuck in `executing` with an expired heartbeat is marked failed and gets a terminal event.
 
 ```python
 @pytest.mark.asyncio
@@ -173,19 +178,19 @@ async def test_watchdog_finalizes_stale_executing_task(task_runner, stale_execut
     assert any(e["event_type"] == "task_failed" for e in events)
 ```
 
-- [ ] **Step 2: Chạy test, xác nhận FAIL**
+- [ ] **Step 2: Run test to verify failure**
 
 Run: `pytest tests/core/test_task_runner_watchdog.py -v`
-Expected: FAIL (`_sweep_stale_tasks` chưa tồn tại)
+Expected: FAIL (`_sweep_stale_tasks` not yet implemented).
 
-- [ ] **Step 3: Viết `_sweep_stale_tasks`** — query TaskModel status=executing, last_heartbeat older than max_idle; với mỗi cái ghi terminal `task_failed` `{resumable: true, reason: "stale_heartbeat"}` qua đường persist (dùng lại logic A2), set status=failed.
+- [ ] **Step 3: Implement `_sweep_stale_tasks`** — query `TaskModel` where `status == "executing"` and `last_heartbeat` is older than `max_idle`; persist terminal `task_failed` with `{resumable: True, reason: "stale_heartbeat"}` using Task A2 logic and update status to `failed`.
 
-- [ ] **Step 4: Đăng ký coroutine nền** chạy mỗi 60s ở app startup (theo pattern lifespan hiện có — tìm `@asynccontextmanager` / `lifespan` trong app/main.py).
+- [ ] **Step 4: Register background coroutine** running every 60s during app startup (in `app/bootstrap/` / `app/main.py` lifespan).
 
-- [ ] **Step 5: Chạy test, xác nhận PASS**
+- [ ] **Step 5: Run test to verify pass**
 
 Run: `pytest tests/core/test_task_runner_watchdog.py -v`
-Expected: PASS
+Expected: PASS.
 
 - [ ] **Step 6: Commit**
 
@@ -196,15 +201,16 @@ git commit -m "feat(backend): background watchdog finalizes stale executing task
 
 ---
 
-## GIAI ĐOẠN B — FRONTEND: hợp nhất kênh event (DB polling = nguồn duy nhất)
+## PHASE B — FRONTEND: Unify Event Channel (DB Polling = Sole Source)
 
-### Task B1: WS giáng cấp thành "chuông báo"
+### Task B1: Demote WebSocket to Doorbell-Only
 
 **Files:**
-- Modify: `frontend/src/components/chat/ChatPanel.tsx` (`handleWsChatEvent` ~dòng 223-369)
-- Test: `frontend/src/__tests__/chat/wsDoorbell.test.ts` (mới)
+- Modify: `frontend/src/components/chat/ChatPanel.tsx` (`handleWsChatEvent`)
+- Create: `frontend/src/components/chat/wsDoorbell.ts`
+- Create: `frontend/src/__tests__/chat/wsDoorbell.test.ts`
 
-- [ ] **Step 1: Viết test thất bại** — handler WS không được gọi `addExecutionEvent`; chỉ được kích hoạt fetch (qua callback `onWake`).
+- [ ] **Step 1: Write failing test** — WS handler must never call `addExecutionEvent`; it only wakes polling via `onWake`.
 
 ```ts
 // frontend/src/__tests__/chat/wsDoorbell.test.ts
@@ -231,19 +237,19 @@ describe('WS doorbell', () => {
 })
 ```
 
-- [ ] **Step 2: Chạy test, xác nhận FAIL**
+- [ ] **Step 2: Run test to verify failure**
 
-Run: `cd frontend && npm run test -- wsDoorbell`
-Expected: FAIL (`wsDoorbell.ts` chưa tồn tại)
+Run: `npm run test --prefix frontend -- wsDoorbell`
+Expected: FAIL (`wsDoorbell.ts` does not exist yet).
 
-- [ ] **Step 3: Tạo `frontend/src/components/chat/wsDoorbell.ts`** — pure function biến WS message thành tín hiệu (wake / terminalHint / taskStarted), KHÔNG đụng store.
+- [ ] **Step 3: Create `frontend/src/components/chat/wsDoorbell.ts`** — pure function translating WS messages into wake / terminalHint / taskStarted signals without mutating any store.
 
 ```ts
 export interface WsDoorbellDeps {
   sessionId: string
-  onWake: () => void                  // kích hoạt useTaskPolling.pollNow()
+  onWake: () => void                  // triggers useTaskPolling.pollNow()
   onTaskStarted?: (taskId: string) => void
-  onTerminalHint?: () => void         // gợi ý task xong → pollNow xác nhận từ DB
+  onTerminalHint?: () => void         // hints task finished -> pollNow confirms via DB
 }
 export function makeWsDoorbellHandler(deps: WsDoorbellDeps) {
   return (msg: { type: string; [k: string]: unknown }) => {
@@ -260,18 +266,18 @@ export function makeWsDoorbellHandler(deps: WsDoorbellDeps) {
       deps.onWake()
       return
     }
-    // mọi event khác (token/event/...): chỉ đánh thức polling fetch ngay
+    // All other events (token/event/...): wake polling immediately
     deps.onWake()
   }
 }
 ```
 
-- [ ] **Step 4: Thay `handleWsChatEvent` trong ChatPanel** bằng `makeWsDoorbellHandler`. `onWake` gọi `pollNow()` (lấy từ useTaskPolling return). `onTaskStarted` set `pollingTaskId`. Xoá toàn bộ block route event (debate/token/exec) trong handler cũ.
+- [ ] **Step 4: Replace `handleWsChatEvent` in `ChatPanel.tsx`** with `makeWsDoorbellHandler`. Wire `onWake` to `pollNow()` and `onTaskStarted` to `setPollingTaskId`. Remove all legacy event-routing blocks (debate/token/exec) from the old handler.
 
-- [ ] **Step 5: Chạy test + build**
+- [ ] **Step 5: Run tests and build**
 
-Run: `cd frontend && npm run test -- wsDoorbell && npm run build`
-Expected: test PASS, build thành công
+Run: `npm run test --prefix frontend -- wsDoorbell && npm run build --prefix frontend`
+Expected: Tests PASS and build succeeds.
 
 - [ ] **Step 6: Commit**
 
@@ -282,37 +288,36 @@ git commit -m "refactor(chat): WS becomes doorbell-only, polling is sole event s
 
 ---
 
-### Task B2: useTaskPolling dedup theo (task_id, sequence) + expose pollNow
+### Task B2: `useTaskPolling` Deduplicates by `(task_id, sequence)` + Exposes `pollNow`
 
 **Files:**
 - Modify: `frontend/src/hooks/useTaskPolling.ts`
 - Test: `frontend/src/__tests__/hooks/useTaskPolling.test.ts`
 
-- [ ] **Step 1: Viết test thất bại** — dedup phải dựa `(task_id, sequence)`, không để event task cũ (cùng seq) ghi đè task mới.
+- [ ] **Step 1: Write failing test** — deduplication must key on `(task_id, sequence)` so old task events sharing a sequence number never overwrite a newer task.
 
 ```ts
-// kiểm tra hàm thuần dedupBySeqAndTask(prev, incoming)
 import { dedupBySeqAndTask } from '../../hooks/useTaskPolling'
 it('dedups by task_id+sequence, keeps different-task same-seq', () => {
   const prev = [{ task_id: 'A', sequence: 1 }]
   const out = dedupBySeqAndTask(prev as any, [{ task_id: 'A', sequence: 1 }, { task_id: 'B', sequence: 1 }] as any)
-  expect(out.length).toBe(2) // A:1 trùng → bỏ; B:1 khác task → giữ
+  expect(out.length).toBe(2) // A:1 duplicate dropped; B:1 different task kept
 })
 ```
 
-- [ ] **Step 2: Chạy test, xác nhận FAIL**
+- [ ] **Step 2: Run test to verify failure**
 
-Run: `cd frontend && npm run test -- useTaskPolling`
-Expected: FAIL (`dedupBySeqAndTask` chưa export)
+Run: `npm run test --prefix frontend -- useTaskPolling`
+Expected: FAIL (`dedupBySeqAndTask` not yet exported).
 
-- [ ] **Step 3: Tách & export `dedupBySeqAndTask`**, dùng trong `setEvents` (thay set dedup theo `sequence` đơn ở dòng 197-202). Key = `${task_id}:${sequence}`.
+- [ ] **Step 3: Extract and export `dedupBySeqAndTask`** using key `${task_id}:${sequence}` and apply it inside `setEvents`.
 
-- [ ] **Step 4: `pollNow` đã có sẵn (dòng 307)** — đảm bảo nó được return & ChatPanel dùng làm `onWake`. Không cần đổi.
+- [ ] **Step 4: Verify `pollNow` is returned** and wired as `onWake` in `ChatPanel.tsx`.
 
-- [ ] **Step 5: Chạy test, xác nhận PASS**
+- [ ] **Step 5: Run test to verify pass**
 
-Run: `cd frontend && npm run test -- useTaskPolling`
-Expected: PASS
+Run: `npm run test --prefix frontend -- useTaskPolling`
+Expected: PASS.
 
 - [ ] **Step 6: Commit**
 
@@ -323,23 +328,23 @@ git commit -m "fix(chat): poll dedup by (task_id, sequence) not timestamp"
 
 ---
 
-### Task B3: Xoá SSE tàn dư + gỡ watchdog đua nhau
+### Task B3: Remove Legacy SSE Flags + Competing Watchdogs
 
 **Files:**
-- Modify: `frontend/src/components/chat/ChatPanel.tsx` (các useEffect watchdog dòng ~877-985, các ref SSE)
-- Modify: `frontend/src/stores/executionStore.ts` (xoá `setSseActiveSession`/`getSseActiveSession` dòng 213-215)
-- Modify: `frontend/src/hooks/useResilientChat.ts` (bỏ `setWsConnectingSession` nếu chỉ phục vụ dedup SSE)
+- Modify: `frontend/src/components/chat/ChatPanel.tsx` (watchdog `useEffect` hooks and SSE refs)
+- Modify: `frontend/src/stores/executionStore.ts` (remove `setSseActiveSession`/`getSseActiveSession`)
+- Modify: `frontend/src/hooks/useResilientChat.ts` (remove unused `setWsConnectingSession` if SSE-only)
 
-- [ ] **Step 1:** Xoá `setSseActiveSession`/`getSseActiveSession` (executionStore.ts:213-215) và mọi import/lời gọi trong ChatPanel.tsx. (Đã verify: dead code, không gate gì.)
+- [ ] **Step 1:** Remove dead `setSseActiveSession`/`getSseActiveSession` from `executionStore.ts` and all references in `ChatPanel.tsx`.
 
-- [ ] **Step 2:** Xoá useEffect "SSE active flag stuck watchdog" (ChatPanel.tsx:921-948) và "auto-reset stuck isProcessing" nếu trùng vai trò với terminal-from-DB. GIỮ LẠI 1 watchdog duy nhất: nếu `pollingTaskId` set mà polling im > ngưỡng → `pollNow()` (đã có trong useTaskPolling STALE_SILENCE_MS=30s). Xoá watchdog 15s backend-running và WS-drop-verify (B1 đã thay bằng doorbell wake).
+- [ ] **Step 2:** Remove the legacy SSE-stuck watchdog and redundant `isProcessing` auto-reset effects. Keep ONE watchdog: when `pollingTaskId` is active and silent beyond `STALE_SILENCE_MS` (30s), trigger `pollNow()`.
 
-- [ ] **Step 3:** Xoá các ref không còn dùng do thay đổi của mình: `tabSwitchAbortRef`, `abortRef` (nếu chỉ phục vụ SSE), `pollKilledRef` (nếu watchdog gây ra nó đã bị xoá). Chạy `npm run lint` để bắt biến mồ côi.
+- [ ] **Step 3:** Remove orphaned refs (`tabSwitchAbortRef`, SSE-only `abortRef`, `pollKilledRef`) and run `npm run lint --prefix frontend` to catch unused variables.
 
 - [ ] **Step 4: Build + lint**
 
-Run: `cd frontend && npm run lint && npm run build`
-Expected: không lỗi unused-var, build thành công
+Run: `npm run lint --prefix frontend && npm run build --prefix frontend`
+Expected: No unused-var errors, build succeeds.
 
 - [ ] **Step 5: Commit**
 
@@ -350,16 +355,16 @@ git commit -m "refactor(chat): remove dead SSE flags and racing watchdogs"
 
 ---
 
-## GIAI ĐOẠN C — MULTI-TAB STATE & PERSISTENCE
+## PHASE C — MULTI-TAB STATE & PERSISTENCE
 
-### Task C1: persistence key theo taskId
+### Task C1: Key Process Persistence by `taskId`
 
 **Files:**
 - Modify: `frontend/src/stores/process/persistence.ts`
-- Modify: nơi gọi `persistTaskMapping`/`persistStage`/`getPersistedTaskId`/`getPersistedStage` (grep để tìm)
+- Modify: callers of `persistTaskMapping`/`persistStage`/`getPersistedTaskId`/`getPersistedStage`
 - Test: `frontend/src/__tests__/stores/persistence.test.ts`
 
-- [ ] **Step 1: Viết test thất bại** — 2 task khác nhau cùng session không ghi đè stage của nhau.
+- [ ] **Step 1: Write failing test** — two distinct tasks in the same session must not overwrite each other's persisted stage.
 
 ```ts
 import { persistTaskStage, getStageByTask } from '../../stores/process/persistence'
@@ -371,19 +376,19 @@ it('keeps per-task stage, no cross-overwrite', () => {
 })
 ```
 
-- [ ] **Step 2: Chạy test, xác nhận FAIL**
+- [ ] **Step 2: Run test to verify failure**
 
-Run: `cd frontend && npm run test -- persistence`
-Expected: FAIL (API mới chưa có)
+Run: `npm run test --prefix frontend -- persistence`
+Expected: FAIL (new API not yet defined).
 
-- [ ] **Step 3: Đổi map sang key theo taskId** — `{ taskId: { sessionId, stage, updatedAt } }`. Thêm `persistTaskStage(taskId, sessionId, stage)`, `getStageByTask(taskId)`, `getTaskBySession(sessionId)` (trả taskId mới nhất theo updatedAt). Giữ tên cũ làm wrapper nếu cần để không vỡ chỗ gọi, nhưng ưu tiên cập nhật chỗ gọi.
+- [ ] **Step 3: Re-key persistence map by `taskId`** — `{ taskId: { sessionId, stage, updatedAt } }`. Add `persistTaskStage(taskId, sessionId, stage)`, `getStageByTask(taskId)`, and `getTaskBySession(sessionId)` (returning the newest `taskId` by `updatedAt`).
 
-- [ ] **Step 4: Cập nhật chỗ gọi** trong processStore actions để dùng taskId. taskId per-tab đọc từ `sessionStorage` (`nexus_lastTaskId_{sessionId}`), không từ localStorage chia sẻ.
+- [ ] **Step 4: Update `processStore` callers** to pass `taskId` and store per-tab task pointers in `sessionStorage` (`nexus_lastTaskId_{sessionId}`) rather than shared `localStorage`.
 
-- [ ] **Step 5: Chạy test + build, xác nhận PASS**
+- [ ] **Step 5: Run tests + build**
 
-Run: `cd frontend && npm run test -- persistence && npm run build`
-Expected: PASS + build OK
+Run: `npm run test --prefix frontend -- persistence && npm run build --prefix frontend`
+Expected: PASS + build OK.
 
 - [ ] **Step 6: Commit**
 
@@ -394,20 +399,20 @@ git commit -m "fix(chat): persist process stage by taskId to fix multi-tab overw
 
 ---
 
-### Task C2: nexus_last_session chỉ là hint; URL thắng
+### Task C2: `nexus_last_session` Is Hint-Only; URL Wins
 
 **Files:**
-- Modify: `frontend/src/layouts/ChatLayout.tsx` (effect routing dòng 46-103)
-- Modify: `frontend/src/stores/sessionStore.ts` (`setActiveSession` dòng 333-365)
+- Modify: `frontend/src/layouts/ChatLayout.tsx` (routing effect)
+- Modify: `frontend/src/stores/sessionStore.ts` (`setActiveSession`)
 
-- [ ] **Step 1:** Trong ChatLayout, khi `sessionId` (từ URL params) tồn tại → tuyệt đối dùng nó, KHÔNG đọc `nexus_last_session`. Chỉ đọc `nexus_last_session` trong nhánh "no-session" (dòng 86-103).
+- [ ] **Step 1:** In `ChatLayout`, whenever URL params contain `sessionId`, use it unconditionally without consulting `nexus_last_session`. Read `nexus_last_session` only in the "no-session" fallback branch.
 
-- [ ] **Step 2:** `setActiveSession` vẫn ghi `nexus_last_session` (cho tab mới), nhưng thêm comment rõ "hint-only, không phải nguồn sự thật". Không đổi hành vi ghi.
+- [ ] **Step 2:** Keep writing `nexus_last_session` in `setActiveSession` for new-tab convenience, annotated as hint-only (never source of truth).
 
 - [ ] **Step 3: Build**
 
-Run: `cd frontend && npm run build`
-Expected: OK
+Run: `npm run build --prefix frontend`
+Expected: OK.
 
 - [ ] **Step 4: Commit**
 
@@ -418,13 +423,13 @@ git commit -m "fix(chat): URL sessionId wins over shared nexus_last_session hint
 
 ---
 
-### Task C3: Dedup message ổn định theo id / request_id
+### Task C3: Stable Message Deduplication by `id` / `request_id`
 
 **Files:**
-- Modify: `frontend/src/stores/sessionStore.ts` (`loadSessionMessages` dòng 401-427, `addMessage` dòng 448-478)
+- Modify: `frontend/src/stores/sessionStore.ts` (`loadSessionMessages`, `addMessage`)
 - Test: `frontend/src/__tests__/stores/messageDedup.test.ts`
 
-- [ ] **Step 1: Viết test thất bại** — message local (`request_id=r1`, timestamp T1) và message DB (uuid, cùng request_id trong metadata, timestamp T2) → KHÔNG nhân đôi.
+- [ ] **Step 1: Write failing test** — a local optimistic message (`request_id=r1`, timestamp `T1`) and a DB message (`uuid-1`, same `request_id` in metadata, timestamp `T2`) must merge without duplicating.
 
 ```ts
 import { mergeMessages } from '../../stores/sessionStore'
@@ -433,23 +438,23 @@ it('dedups local vs DB by request_id even when timestamps differ', () => {
   const db = [{ id: 'uuid-1', role: 'user', content: 'hi', timestamp: 'T2', metadata: { request_id: 'r1' } }]
   const merged = mergeMessages(db as any, local as any)
   expect(merged.length).toBe(1)
-  expect(merged[0].id).toBe('uuid-1') // DB thắng
+  expect(merged[0].id).toBe('uuid-1') // DB record wins
 })
 ```
 
-- [ ] **Step 2: Chạy test, xác nhận FAIL**
+- [ ] **Step 2: Run test to verify failure**
 
-Run: `cd frontend && npm run test -- messageDedup`
-Expected: FAIL (`mergeMessages` chưa export, dedup hiện dựa timestamp)
+Run: `npm run test --prefix frontend -- messageDedup`
+Expected: FAIL (`mergeMessages` not yet exported; current dedup relies on timestamp).
 
-- [ ] **Step 3: Tách & export `mergeMessages(dbMsgs, localMsgs)`** — dedup ưu tiên: (1) id khớp, (2) `metadata.request_id` khớp, (3) fallback `role+content` (BỎ timestamp khỏi key). Dùng trong `loadSessionMessages`.
+- [ ] **Step 3: Extract and export `mergeMessages(dbMsgs, localMsgs)`** — deduplicate in priority order: (1) matching `id`, (2) matching `metadata.request_id`, (3) fallback `role+content` (dropping timestamp from the key). Use in `loadSessionMessages`.
 
-- [ ] **Step 4: Đảm bảo message local mang request_id** — ở chỗ gửi (ChatPanel sendMessage), khi `addMessage` user message local, gắn `metadata.request_id` cùng giá trị gửi lên `/chat/send`. Backend đã echo request_id vào metadata (verify ở chat.py `_processed_request_ids`); nếu chưa, thêm vào response message metadata.
+- [ ] **Step 4: Attach `request_id` to local user messages** in `ChatPanel.tsx` matching the value sent to `POST /chat/send`, and ensure backend echoes `request_id` in persisted message metadata.
 
-- [ ] **Step 5: Chạy test + build, xác nhận PASS**
+- [ ] **Step 5: Run tests + build**
 
-Run: `cd frontend && npm run test -- messageDedup && npm run build`
-Expected: PASS + OK
+Run: `npm run test --prefix frontend -- messageDedup && npm run build --prefix frontend`
+Expected: PASS + OK.
 
 - [ ] **Step 6: Commit**
 
@@ -460,24 +465,24 @@ git commit -m "fix(chat): stable message dedup by id/request_id, drop timestamp 
 
 ---
 
-## GIAI ĐOẠN D — RENDER LAYER
+## PHASE D — RENDER LAYER
 
-### Task D1: Key React ổn định
+### Task D1: Stable React Keys
 
 **Files:**
-- Modify: `frontend/src/components/chat/ExecutionTracePanel.tsx` (key dòng ~787, ~531)
-- Modify: `frontend/src/components/chat/LiveDebateStream.tsx` (key dòng ~337, ~448)
+- Modify: `frontend/src/components/chat/ExecutionTracePanel.tsx`
+- Modify: `frontend/src/components/chat/LiveDebateStream.tsx`
 
-- [ ] **Step 1:** ExecutionTracePanel: đổi `key={`${event.id}-${idx}`}` → `key={event.id}`. Đảm bảo `event.id` luôn unique (B2 đã đảm bảo qua `poll-${task}-${seq}`).
+- [ ] **Step 1:** In `ExecutionTracePanel.tsx`, replace ``key={`${event.id}-${idx}`}`` with `key={event.id}` (uniqueness guaranteed by `poll-${task}-${seq}` in Task B2).
 
-- [ ] **Step 2:** LiveDebateStream: đổi `key={`${p.agent_name}-${idx}`}` → `key={`${round.round}-${p.agent_name}-${p.role ?? ''}`}`; round card dùng `key={`round-${round.round}`}`.
+- [ ] **Step 2:** In `LiveDebateStream.tsx`, replace ``key={`${p.agent_name}-${idx}`}`` with ``key={`${round.round}-${p.agent_name}-${p.role ?? ''}`}`` and key round cards with ``key={`round-${round.round}`}``.
 
-- [ ] **Step 3:** Grep toàn chat tìm key trộn `idx`/`Date.now()`/`Math.random()`: `cd frontend && npx eslint src/components/chat --rule '{"react/no-array-index-key":"warn"}'` (hoặc grep thủ công), sửa các chỗ render list event.
+- [ ] **Step 3:** Scan `frontend/src/components/chat` for array-index or random keys in event lists and replace with deterministic IDs.
 
 - [ ] **Step 4: Build**
 
-Run: `cd frontend && npm run build`
-Expected: OK
+Run: `npm run build --prefix frontend`
+Expected: OK.
 
 - [ ] **Step 5: Commit**
 
@@ -488,20 +493,20 @@ git commit -m "fix(chat): stable React keys for event/debate rendering"
 
 ---
 
-### Task D2: executionStore là nguồn render duy nhất + clear streaming trước addMessage
+### Task D2: `executionStore` as Sole Render Source + Clear Streaming Before `addMessage`
 
 **Files:**
-- Modify: `frontend/src/components/chat/ChatMessageList.tsx` (dòng 51-62: bỏ render từ `message.metadata.execution_events`)
-- Modify: `frontend/src/components/chat/ChatPanel.tsx` (`handlePollingComplete` dòng 487-499: clear streaming TRƯỚC addMessage)
+- Modify: `frontend/src/components/chat/ChatMessageList.tsx`
+- Modify: `frontend/src/components/chat/ChatPanel.tsx` (`handlePollingComplete`)
 
-- [ ] **Step 1:** ChatMessageList: render event chỉ qua component đọc `executionStore` (UnifiedProcessPanel/MessageEventExplorer dùng store). Để `metadata.execution_events` chỉ là fallback khi store rỗng (giữ điều kiện `store empty && metadata exists`).
+- [ ] **Step 1:** In `ChatMessageList.tsx`, render execution events through `executionStore` components (`UnifiedProcessPanel` / `MessageEventExplorer`), using `message.metadata.execution_events` strictly as a fallback when the store is empty.
 
-- [ ] **Step 2:** handlePollingComplete: đặt `setStreamingContent('')` + `streamingContentRef.current=''` NGAY TRƯỚC `addMessage(...)` để không có cửa sổ double-text. (Hiện thứ tự ngược ở dòng 487-499.)
+- [ ] **Step 2:** In `handlePollingComplete`, clear `setStreamingContent('')` and `streamingContentRef.current = ''` IMMEDIATELY BEFORE calling `addMessage(...)` to eliminate the double-text render window.
 
 - [ ] **Step 3: Build**
 
-Run: `cd frontend && npm run build`
-Expected: OK
+Run: `npm run build --prefix frontend`
+Expected: OK.
 
 - [ ] **Step 4: Commit**
 
@@ -512,25 +517,25 @@ git commit -m "fix(chat): single render source (executionStore), no double-text 
 
 ---
 
-## GIAI ĐOẠN E — NGHIỆM THU TỔNG
+## PHASE E — END-TO-END ACCEPTANCE
 
-### Task E1: Chạy toàn bộ test + build + lint
+### Task E1: Full Test, Build, and Lint Pass
 
-- [ ] **Step 1:** `cd frontend && npm run test` → tất cả PASS
-- [ ] **Step 2:** `cd frontend && npm run build` → typecheck + build OK
-- [ ] **Step 3:** `cd frontend && npm run lint` → không lỗi
-- [ ] **Step 4:** `pytest tests/ -v` → backend test PASS
-- [ ] **Step 5:** Kiểm thử thủ công 7 tiêu chí nghiệm thu trong design doc (F5 đang chạy / F5 đã xong / 2 tab cùng session / 2 tab khác session / không nhân đôi message / backend restart / task crash). Dùng skill `verify` hoặc Playwright nếu cần.
+- [ ] **Step 1:** `npm run test --prefix frontend` -> all PASS.
+- [ ] **Step 2:** `npm run build --prefix frontend` -> typecheck + build OK.
+- [ ] **Step 3:** `npm run lint --prefix frontend` -> 0 errors.
+- [ ] **Step 4:** `pytest tests/ -v` -> all backend tests PASS.
+- [ ] **Step 5:** Manually verify the 7 acceptance criteria from the design spec (F5 mid-run, F5 after completion, 2 tabs on same session, 2 tabs on different sessions, no duplicate messages, backend restart, task crash).
 
-### Task E2: Cập nhật memory về kiến trúc mới
+### Task E2: Record Architectural Decision
 
-- [ ] **Step 1:** Cập nhật `[[deliverable-contract-architecture]]` không liên quan; tạo memory mới ghi quyết định kiến trúc: "DB polling = nguồn event duy nhất, WS = doorbell, DB terminal event = trọng tài is_running, persistence theo taskId". Cập nhật MEMORY.md.
+- [ ] **Step 1:** Document the unified architecture decision in project memory: "DB polling = sole event source, WS = doorbell, DB terminal event = `is_running` arbiter, process persistence keyed by `taskId`."
 
 ---
 
-## Self-review checklist (đã chạy)
+## Self-Review Checklist
 
-- **Spec coverage:** Phần 1→Task B1-B3; Phần 2→Task A1-A3; Phần 3→Task C1-C3; Phần 4→Task D1-D2. ✓
-- **Placeholder scan:** không có TBD/TODO; mọi code step có code thật. ✓
-- **Type consistency:** `dedupBySeqAndTask`, `mergeMessages`, `makeWsDoorbellHandler`, `persistTaskStage`/`getStageByTask` dùng nhất quán giữa task định nghĩa và task tiêu thụ. ✓
-- **Rủi ro cần kiểm khi thực thi:** tên field response của `/sessions/{id}/state` (SessionStateResponse) phải khớp code thật — verify khi làm A1; `_emit_event`/`_persist_event` signature thật — verify khi làm A2.
+- **Spec coverage:** Section 1 -> Tasks B1–B3; Section 2 -> Tasks A1–A3; Section 3 -> Tasks C1–C3; Section 4 -> Tasks D1–D2.
+- **Placeholder scan:** No TBD/TODO markers; every step contains concrete code or verification commands.
+- **Type consistency:** `dedupBySeqAndTask`, `mergeMessages`, `makeWsDoorbellHandler`, and `persistTaskStage`/`getStageByTask` are used consistently across producer and consumer tasks.
+- **Execution checks:** Confirm exact `SessionStateResponse` field names during Task A1 and `_emit_event`/`_persist_event` signatures during Task A2.

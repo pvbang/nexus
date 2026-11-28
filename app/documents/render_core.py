@@ -1,4 +1,4 @@
-"""Markdown → HTML (CommonMark + GFM) với theme.css nhúng inline."""
+"""Markdown → HTML (CommonMark + GFM) with inline theme.css."""
 from functools import lru_cache
 from pathlib import Path
 
@@ -17,7 +17,7 @@ def theme_css_path() -> Path:
 
 
 def fonts_dir() -> Path:
-    # repo_root/assets/fonts  (app/documents/ → repo root là parent.parent)
+    # repo_root/assets/fonts (app/documents/ → repo root is parent.parent)
     return _HERE.parent.parent / "assets" / "fonts"
 
 
@@ -28,7 +28,7 @@ def _theme_css() -> str:
 
 @lru_cache(maxsize=1)
 def _md() -> MarkdownIt:
-    # "commonmark" preset + bật table/strikethrough thủ công (GFM-like) + task-list.
+    # "commonmark" preset + manually enable tables/strikethrough (GFM-like) + task lists.
     md = (
         MarkdownIt("commonmark", {"html": False, "linkify": True, "typographer": True})
         .enable("table")
@@ -39,12 +39,12 @@ def _md() -> MarkdownIt:
 
 
 def render_body(md_text: str) -> str:
-    """Chỉ render phần body HTML (không kèm <html>/theme) — dùng cho preview."""
+    """Render only the HTML body fragment (without <html>/theme) for inline preview."""
     return _md().render(md_text)
 
 
 def markdown_to_html(md_text: str, *, title: str | None = None) -> str:
-    """Trả về full HTML doc, theme.css nhúng inline, charset utf-8."""
+    """Return a standalone UTF-8 HTML document with theme.css embedded inline."""
     body = render_body(md_text)
     head_title = f"<title>{title}</title>" if title else ""
     return (

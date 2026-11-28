@@ -153,7 +153,7 @@ function AgentContentPanel({ proposal, rebuttal }: {
 
       {/* Proposal content */}
       <div className="text-[13px] text-gray-700 dark:text-gray-300 leading-relaxed prose prose-sm dark:prose-invert max-w-none prose-headings:text-[14px] prose-headings:font-bold prose-headings:mt-3 prose-headings:mb-1 prose-p:my-1 prose-table:text-[12px] prose-td:px-2 prose-td:py-1 prose-th:px-2 prose-th:py-1 prose-table:border prose-td:border prose-th:border prose-th:bg-gray-100 dark:prose-th:bg-gray-800">
-        <MarkdownRenderer content={sanitizeDebateContent(proposal.content) || '(Đang suy nghĩ...)'} />
+        <MarkdownRenderer content={sanitizeDebateContent(proposal.content) || '(Thinking...)'} />
       </div>
 
       {/* Rebuttal (if exists for this agent) */}
@@ -165,7 +165,7 @@ function AgentContentPanel({ proposal, rebuttal }: {
         )}>
           <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mb-1 flex items-center gap-1">
             <Swords className="w-3 h-3" />
-            Phản biện từ {rebuttal.agent_name}
+            Rebuttal from {rebuttal.agent_name}
           </div>
           <div className="text-[12px] text-gray-700 dark:text-gray-300 leading-relaxed prose prose-sm dark:prose-invert max-w-none prose-p:my-1">
             <MarkdownRenderer content={sanitizeDebateContent(rebuttal.content)} />
@@ -206,7 +206,7 @@ function VerdictPanel({ verdict }: { verdict: LiveVerdict }) {
           'dark:bg-emerald-900/20 dark:border-emerald-800',
         )}>
           <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 block mb-1">
-            ✨ Tổng hợp
+            ✨ Synthesis
           </span>
           <div className="text-[13px] text-gray-700 dark:text-gray-300 leading-relaxed prose prose-sm dark:prose-invert max-w-none prose-p:my-1">
             <MarkdownRenderer content={sanitizeDebateContent(verdict.synthesis)} />
@@ -237,18 +237,28 @@ function DebateRoundCard({ round, isLatest }: { round: LiveDebateRound; isLatest
   const prevProposalCount = useRef(round.proposals.length)
   useEffect(() => {
     if (round.proposals.length > prevProposalCount.current) {
-      setSelectedAgent(round.proposals.length - 1)
-      setShowVerdict(false)
+      const nextIdx = round.proposals.length - 1
+      prevProposalCount.current = round.proposals.length
+      const id = requestAnimationFrame(() => {
+        setSelectedAgent(nextIdx)
+        setShowVerdict(false)
+      })
+      return () => cancelAnimationFrame(id)
     }
     prevProposalCount.current = round.proposals.length
+    return undefined
   }, [round.proposals.length])
 
   // Auto-show verdict when it arrives
   useEffect(() => {
     if (hasVerdict && !showVerdict) {
-      setShowVerdict(true)
-      setSelectedAgent(-1)
+      const id = requestAnimationFrame(() => {
+        setShowVerdict(true)
+        setSelectedAgent(-1)
+      })
+      return () => cancelAnimationFrame(id)
     }
+    return undefined
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasVerdict])
 
@@ -302,7 +312,7 @@ function DebateRoundCard({ round, isLatest }: { round: LiveDebateRound; isLatest
           )}
           {hasRebuttals && (
             <span className="px-1.5 py-0.5 text-[9px] font-medium rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-400">
-              {round.rebuttals.length} phản biện
+              {round.rebuttals.length} rebuttals
             </span>
           )}
           {isResolved && (
@@ -312,7 +322,7 @@ function DebateRoundCard({ round, isLatest }: { round: LiveDebateRound; isLatest
           )}
           {hasVerdict && !isResolved && (
             <span className="px-1.5 py-0.5 text-[9px] font-medium rounded-full bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
-              🔄 Tiếp tục
+              🔄 Continuing
             </span>
           )}
           {isLatest && !hasVerdict && (
@@ -349,7 +359,7 @@ function DebateRoundCard({ round, isLatest }: { round: LiveDebateRound; isLatest
               {isLatest && !hasVerdict && (
                 <div className="flex items-center gap-1.5 px-2.5 py-2 text-[10px] text-violet-500 dark:text-violet-400 italic">
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  <span>Đang chờ...</span>
+                  <span>Waiting...</span>
                   <PulsingDots />
                 </div>
               )}
@@ -391,7 +401,7 @@ function DebateRoundCard({ round, isLatest }: { round: LiveDebateRound; isLatest
                 <div className="flex flex-col items-center justify-center h-full text-center gap-2 py-8">
                   <Users className="w-8 h-8 text-violet-300 dark:text-violet-700" />
                   <span className="text-[13px] text-gray-400 dark:text-gray-600 italic">
-                    Chọn một agent ở bên trái để xem nội dung
+                    Select an agent on the left to inspect its response
                   </span>
                 </div>
               )}
@@ -436,7 +446,7 @@ export function LiveDebateStream({ state }: LiveDebateStreamProps) {
           )}
           {state.isComplete && (
             <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-              ✅ Hoàn tất
+              ✅ Completed
             </span>
           )}
         </div>

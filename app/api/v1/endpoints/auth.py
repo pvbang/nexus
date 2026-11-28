@@ -142,8 +142,11 @@ async def create_token(request: TokenRequest) -> TokenResponse:
     In production mode, requires a valid ``api_key`` (= JWT_SECRET_KEY).
     """
     if AUTH_ENABLED:
-        # Production: validate API key against the configured secret
-        if request.api_key != settings.jwt_secret_key:
+        # Production: validate API key in constant time
+        if not request.api_key or not secrets.compare_digest(
+            request.api_key.encode("utf-8"),
+            settings.jwt_secret_key.encode("utf-8"),
+        ):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid API key.",

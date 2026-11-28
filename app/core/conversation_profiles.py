@@ -1,13 +1,13 @@
 """
 Conversation Profiles — switchable personas per session.
 
-Mỗi profile định nghĩa:
-- name: tên profile (e.g. "coder", "analyst", "creative", "tutor")
-- system_prompt_override: system prompt thay thế/bổ sung
-- preferred_model: model ưa thích (optional)
+Each profile defines:
+- name: profile name (e.g. "coder", "analyst", "creative", "tutor")
+- system_prompt_override: override or appended system prompt
+- preferred_model: preferred LLM model (optional)
 - temperature: temperature override
-- tools_whitelist: list tool names được phép (None = all)
-- tools_blacklist: list tool names bị cấm
+- tools_whitelist: allowed tool names (None = all)
+- tools_blacklist: disallowed tool names
 - reasoning_effort: default reasoning level
 - max_tokens: response length override
 """

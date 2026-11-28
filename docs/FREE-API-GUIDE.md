@@ -1,26 +1,26 @@
-# Hướng dẫn sử dụng Free API trong Nexus
+# Free LLM & Tool API Guide for Nexus
 
-Nexus hỗ trợ nhiều LLM provider miễn phí, **không cần API key**, hoạt động ngay khi cài đặt (zero-config).
+Nexus supports several free LLM, embedding, and web-search providers out of the box with **zero API keys required**.
 
 ---
 
-## Tổng quan Free Providers
+## Overview of Free LLM Providers
 
 | Provider | Base URL | Auth | Rate Limit | Models |
 |----------|----------|------|-----------|--------|
-| **Kilo Gateway** | `https://api.kilo.ai/api/gateway/v1` | Không (IP-based) | 200 req/hr/IP | kilo-auto/free, nemotron-120b, poolside-laguna |
-| **Pollinations AI** | `https://text.pollinations.ai/openai` | Không | Unlimited* | openai, mistral, llama, qwen |
-| **GPT4Free (g4f)** | Local library | Không | Tuỳ provider | gpt-4o, gpt-4, claude, llama-3 |
+| **Kilo Gateway** | `https://api.kilo.ai/api/gateway/v1` | None (IP-based) | 200 req/hr/IP | `kilo-auto/free`, `nemotron-120b`, `poolside-laguna` |
+| **Pollinations AI** | `https://text.pollinations.ai/openai` | None | Unlimited* | `openai`, `mistral`, `llama`, `qwen` |
+| **GPT4Free (g4f)** | Local Python library | None | Provider-dependent | `gpt-4o`, `gpt-4`, `claude`, `llama-3` |
 
-> *Pollinations không công bố rate limit cụ thể nhưng có throttling khi traffic cao.
+> *Pollinations does not publish a fixed quota, though rate throttling applies under heavy load.
 
 ---
 
 ## 1. Kilo Gateway (Recommended)
 
-Provider mặc định, tự động route tới model free tốt nhất.
+Default zero-config provider that automatically routes requests to the best available free model.
 
-### Cấu hình `.env`
+### `.env` Configuration
 
 ```env
 CORE_LLM_PROVIDER=kilo
@@ -29,7 +29,7 @@ KILO_GATEWAY_ENABLED=true
 KILO_GATEWAY_BASE_URL=https://api.kilo.ai/api/gateway/v1
 ```
 
-### Gọi trực tiếp bằng curl
+### Direct `curl` Example
 
 ```bash
 curl -X POST https://api.kilo.ai/api/gateway/v1/chat/completions \
@@ -37,13 +37,13 @@ curl -X POST https://api.kilo.ai/api/gateway/v1/chat/completions \
   -H "Authorization: Bearer anonymous" \
   -d '{
     "model": "kilo-auto/free",
-    "messages": [{"role": "user", "content": "Xin chào!"}],
+    "messages": [{"role": "user", "content": "Hello!"}],
     "temperature": 0.7,
     "max_tokens": 1024
   }'
 ```
 
-### Gọi bằng Python (OpenAI SDK)
+### Python Example (OpenAI SDK)
 
 ```python
 from openai import AsyncOpenAI
@@ -55,28 +55,28 @@ client = AsyncOpenAI(
 
 response = await client.chat.completions.create(
     model="kilo-auto/free",
-    messages=[{"role": "user", "content": "Xin chào!"}],
+    messages=[{"role": "user", "content": "Hello!"}],
     temperature=0.7,
     max_tokens=1024,
 )
 print(response.choices[0].message.content)
 ```
 
-### Models miễn phí trên Kilo
+### Free Models on Kilo
 
-| Model ID | Mô tả |
-|----------|--------|
-| `kilo-auto/free` | Auto-route tới model free tốt nhất hiện tại |
-| `nvidia/nemotron-3-super-120b-a12b:free` | Nemotron 3 Super 120B (reasoning mạnh) |
-| `poolside/laguna-m.1:free` | Poolside Laguna (code + general) |
-| `openrouter/free` | OpenRouter free tier models |
+| Model ID | Description |
+|----------|-------------|
+| `kilo-auto/free` | Automatically routes to the strongest available free model |
+| `nvidia/nemotron-3-super-120b-a12b:free` | Nemotron 3 Super 120B (strong reasoning) |
+| `poolside/laguna-m.1:free` | Poolside Laguna (coding & general tasks) |
+| `openrouter/free` | OpenRouter free-tier models |
 
 ### Streaming
 
 ```python
 stream = await client.chat.completions.create(
     model="kilo-auto/free",
-    messages=[{"role": "user", "content": "Viết một bài thơ ngắn"}],
+    messages=[{"role": "user", "content": "Write a short poem"}],
     stream=True,
 )
 async for chunk in stream:
@@ -88,9 +88,9 @@ async for chunk in stream:
 
 ## 2. Pollinations AI
 
-Provider free, OpenAI-compatible, không cần đăng ký.
+Free, OpenAI-compatible text endpoint requiring no account signup.
 
-### Cấu hình `.env`
+### `.env` Configuration
 
 ```env
 CORE_LLM_PROVIDER=pollinations
@@ -99,7 +99,7 @@ POLLINATION_ENABLED=true
 POLLINATION_BASE_URL=https://text.pollinations.ai/openai
 ```
 
-### Gọi trực tiếp bằng curl
+### Direct `curl` Example
 
 ```bash
 curl -X POST https://text.pollinations.ai/openai/chat/completions \
@@ -112,7 +112,7 @@ curl -X POST https://text.pollinations.ai/openai/chat/completions \
   }'
 ```
 
-### Gọi bằng Python
+### Python Example
 
 ```python
 from openai import AsyncOpenAI
@@ -123,13 +123,13 @@ client = AsyncOpenAI(
 )
 
 response = await client.chat.completions.create(
-    model="openai",  # hoặc: mistral, llama, qwen
+    model="openai",  # or: mistral, llama, qwen
     messages=[{"role": "user", "content": "Hello!"}],
 )
 print(response.choices[0].message.content)
 ```
 
-### Models trên Pollinations
+### Available Models on Pollinations
 
 | Model ID | Backend |
 |----------|---------|
@@ -140,29 +140,29 @@ print(response.choices[0].message.content)
 
 ---
 
-## 3. GPT4Free (g4f)
+## 3. GPT4Free (`g4f`)
 
-Library Python aggregates nhiều provider miễn phí. Cần cài thêm package.
+Python library aggregating multiple free third-party providers. Requires optional package installation.
 
-### Cài đặt
+### Installation
 
 ```bash
 pip install g4f
 ```
 
-### Cấu hình `.env`
+### `.env` Configuration
 
 ```env
 G4F_ENABLED=true
 ```
 
-### Gọi bằng Python
+### Python Example
 
 ```python
 import g4f
 import asyncio
 
-# Sync
+# Synchronous call
 response = g4f.ChatCompletion.create(
     model="gpt-4o",
     messages=[{"role": "user", "content": "Hello!"}],
@@ -182,26 +182,26 @@ async def stream_g4f():
 asyncio.run(stream_g4f())
 ```
 
-### Lưu ý g4f
+### Notes on `g4f`
 
-- Không ổn định bằng Kilo/Pollinations (phụ thuộc third-party providers)
-- Không hỗ trợ function calling / tool use
-- Nên dùng làm fallback cuối cùng
+- Less stable than Kilo Gateway or Pollinations because it depends on upstream community endpoints.
+- Does not reliably support function calling / tool use.
+- Recommended strictly as a last-resort fallback.
 
 ---
 
-## 4. Gọi qua Nexus API (OpenAI-Compatible)
+## 4. Calling via the Nexus OpenAI-Compatible API
 
-Nexus expose endpoint `/v1/chat/completions` — hoạt động như OpenAI proxy, tự động fallback qua các free providers.
+Nexus exposes `/v1/chat/completions`, acting as an OpenAI-compatible proxy with automatic failover across configured providers.
 
-### Cấu hình client bên ngoài (Cursor, Continue.dev, LangChain, v.v.)
+### External Client Configuration (Cursor, Continue.dev, LangChain, etc.)
 
 ```env
 OPENAI_BASE_URL=http://localhost:8000/v1
 OPENAI_API_KEY=nexus
 ```
 
-### Gọi qua curl
+### `curl` Example
 
 ```bash
 curl -X POST http://localhost:8000/v1/chat/completions \
@@ -209,12 +209,12 @@ curl -X POST http://localhost:8000/v1/chat/completions \
   -H "Authorization: Bearer nexus" \
   -d '{
     "model": "nexus",
-    "messages": [{"role": "user", "content": "Giải thích quantum computing"}],
+    "messages": [{"role": "user", "content": "Explain quantum computing"}],
     "stream": true
   }'
 ```
 
-### Gọi qua Python
+### Python Example
 
 ```python
 from openai import OpenAI
@@ -226,7 +226,7 @@ client = OpenAI(
 
 response = client.chat.completions.create(
     model="nexus",
-    messages=[{"role": "user", "content": "Xin chào!"}],
+    messages=[{"role": "user", "content": "Hello!"}],
     stream=True,
 )
 for chunk in response:
@@ -236,28 +236,28 @@ for chunk in response:
 
 ---
 
-## 5. Fallback Chain (Tự động)
+## 5. Automatic Fallback Chain
 
-Hệ thống tự động failover qua các provider khi gặp lỗi:
+Nexus automatically fails over across providers when errors or rate limits occur:
 
+```text
+Core Provider → Agent Provider → Kilo Free Models → Pollinations → g4f
 ```
-Core Provider → Agent Provider → Kilo free models → Pollinations → g4f
-```
 
-Thứ tự chi tiết:
+Detailed precedence:
 
-1. **Core LLM** (provider chính được cấu hình)
-2. **Agent LLM** (nếu khác core)
+1. **Core LLM** (primary configured provider)
+2. **Agent LLM** (if configured separately from Core)
 3. **Kilo Gateway**: `kilo-auto/free` → `nemotron-120b:free` → `poolside-laguna:free`
 4. **Pollinations**: `openai` → `mistral` → `llama` → `qwen`
 5. **g4f**: `gpt-4o` → `gpt-4` → `claude` → `llama-3`
 
-Mỗi provider có:
-- **Circuit Breaker**: Tự động disable provider khi lỗi liên tục
-- **Cooldown**: Tự phục hồi sau khoảng thời gian nghỉ
-- **Retry + Exponential Backoff**: 3 lần retry với jitter
+Every provider is guarded by:
+- **Circuit Breaker**: Automatically trips after consecutive failures.
+- **Cooldown Recovery**: Half-open probes restore healthy providers automatically.
+- **Retry + Exponential Backoff**: 3 retries with randomized jitter.
 
-### Cấu hình fallback thủ công
+### Custom Fallback Order
 
 ```env
 # Format: provider:model:api_key (api_key optional)
@@ -266,16 +266,16 @@ LLM_FALLBACK_PROVIDERS=openrouter:meta-llama/llama-3-8b-instruct:free,kilo:kilo-
 
 ---
 
-## 6. Embedding miễn phí
+## 6. Free Embeddings
 
-### Option A: HuggingFace (offline, không cần API)
+### Option A: HuggingFace (Offline, No API Key)
 
 ```env
 EMBEDDING_PROVIDER=huggingface
 EMBEDDING_MODEL=Qwen/Qwen3-Embedding-0.6B
 ```
 
-Model tự download lần đầu, sau đó cache local. Hỗ trợ tiếng Việt.
+Downloads on first startup and caches locally thereafter. Supports multilingual text out of the box.
 
 ### Option B: Local Ollama
 
@@ -285,64 +285,59 @@ EMBEDDING_MODEL=nomic-embed-text
 EMBEDDING_BASE_URL=http://localhost:11434/v1
 ```
 
-### Fallback tự động
+### Automatic Embedding Fallback
 
-Dù chọn provider nào, hệ thống luôn pre-load `Qwen3-Embedding-0.6B` làm fallback. Nếu primary fail → tự động dùng local model.
+Regardless of the primary embedding provider, Nexus can fall back to the local `Qwen3-Embedding-0.6B` model if the remote provider fails.
 
 ---
 
-## 7. Search API miễn phí
+## 7. Free Web Search APIs
 
 | Service | Free Tier | Config |
 |---------|-----------|--------|
-| **DuckDuckGo** | Unlimited, không cần key | Built-in, luôn available |
-| **Brave Search** | 2000 queries/tháng | `BRAVE_SEARCH_API_KEY=xxx` |
-| **Serper.dev** | 2500 queries free | `SERPER_API_KEY=xxx` |
-| **Tavily** | 1000 queries/tháng | `TAVILY_API_KEY=xxx` |
+| **DuckDuckGo** | Unlimited, no API key | Built-in, always available |
+| **Brave Search** | 2,000 queries/month | `BRAVE_SEARCH_API_KEY=...` |
+| **Serper.dev** | 2,500 free queries | `SERPER_API_KEY=...` |
+| **Tavily** | 1,000 queries/month | `TAVILY_API_KEY=...` |
 | **SearXNG** | Self-hosted, unlimited | `SEARXNG_BASE_URL=http://...` |
 
 ---
 
-## 8. Quick Start (Zero Config)
+## 8. Zero-Config Quick Start
 
-Chạy ngay không cần API key nào:
+Run Nexus immediately without configuring any API keys:
 
 ```bash
-# 1. Copy env
+# 1. Copy example environment
 cp .env.example .env
 
 # 2. Start services
 docker compose up -d
 
-# 3. Test API
+# 3. Verify API
 curl http://localhost:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer nexus" \
   -d '{"model":"nexus","messages":[{"role":"user","content":"Hello!"}]}'
 ```
 
-Mặc định đã cấu hình Kilo Gateway free — chạy được ngay.
+Kilo Gateway free tier is enabled by default so you can start right away.
 
 ---
 
 ## Tips & Best Practices
 
-1. **Luôn bật ít nhất 2 free providers** để đảm bảo uptime:
+1. **Enable at least two free providers** for resilient failover:
    ```env
    KILO_GATEWAY_ENABLED=true
    POLLINATION_ENABLED=true
    G4F_ENABLED=true
    ```
-
-2. **Kilo Gateway là lựa chọn tốt nhất** cho free tier: ổn định, hỗ trợ streaming, function calling.
-
-3. **Rate limit 200 req/hr/IP** trên Kilo — đủ cho dev/testing. Production nên dùng paid provider.
-
-4. **Pollinations** tốt cho tasks đơn giản, không cần function calling.
-
-5. **g4f** không ổn định — chỉ dùng làm last resort.
-
-6. **Local LLM (Ollama)** nếu có GPU — không giới hạn, privacy tốt:
+2. **Kilo Gateway is the strongest free option** — reliable, with streaming and tool-calling support.
+3. **Kilo rate limits (200 req/hr/IP)** are ideal for development and testing; configure a paid provider for production workloads.
+4. **Pollinations** works well for lightweight chat tasks that do not require tool calls.
+5. **Use `g4f` only as a last resort** due to upstream volatility.
+6. **Run local Ollama** if you have a GPU for unlimited, private inference:
    ```env
    LOCAL_LLM_ENABLED=true
    LOCAL_LLM_BASE_URL=http://localhost:11434/v1

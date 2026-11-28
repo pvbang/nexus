@@ -130,16 +130,15 @@ export function useChunkedContent({
     }
   }, [loadMore]);
 
-  // Auto-load first chunk on mount
+  // Auto-load first chunk on mount or when filePath/taskId changes
   useEffect(() => {
-    reset();
-    if (initialLoad) {
-      // Small delay to ensure reset state is applied
-      const id = requestAnimationFrame(() => {
-        loadMore();
-      });
-      return () => cancelAnimationFrame(id);
-    }
+    const id = requestAnimationFrame(() => {
+      reset();
+      if (initialLoad) {
+        void loadMore();
+      }
+    });
+    return () => cancelAnimationFrame(id);
   }, [filePath, taskId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {

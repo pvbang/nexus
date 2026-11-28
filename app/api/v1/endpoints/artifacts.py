@@ -1,8 +1,8 @@
 """
 Nexus - Artifacts Endpoints.
 
-Quản lý kết quả thực thi: files, reports, code output
-mà agents tạo ra trong workspace.
+Manages execution outputs: generated files, reports, and code artifacts
+produced by agents in the workspace.
 
 Supports binary files (DOCX, PDF, images) with proper handling:
 - Binary files return metadata + download link (not raw content)
@@ -476,7 +476,7 @@ def _sync_read_chunk(path: Path, offset: int, size: int) -> bytes:
 
 @router.get("/")
 async def list_artifacts() -> list[dict[str, Any]]:
-    """Liệt kê tất cả files trong workspace (artifacts do agents tạo)."""
+    """List all workspace files (agent-generated artifacts)."""
     WORKSPACE_DIR.mkdir(exist_ok=True)
     artifacts = []
 
@@ -509,7 +509,7 @@ async def read_artifact(
     lines_limit: int | None = Query(default=None, ge=1, description="Read N lines"),
 ) -> dict[str, Any]:
     """
-    Đọc nội dung artifact.
+    Read artifact contents.
 
     - Text files: returns full content for inline preview
     - Binary files: returns metadata + download_url (NOT raw bytes)

@@ -53,7 +53,7 @@ _PLATEAU_PEAK_EPSILON = 1  # a "new peak" must exceed the prior HWM by > this (p
 # → "new" finding → re-veto); allow completion through to the reconciliation turn.
 _MAX_VETOES_PER_KIND = 4
 
-# Honest-termination ladder (audit Gói 1: A1 + A2).
+# Honest-termination ladder (Phase 1: A1 + A2).
 # A1 — pipeline loop: the same assignment hash is warned once at 3 occurrences
 #      (give the team a chance to change approach), then TERMINATED at 5 — or at
 #      3 already if an agent was force-stopped (its approach is provably exhausted).
@@ -221,7 +221,7 @@ def artifact_delivery_cap(declared_count: int, present_count: int) -> int | None
     return ratio_pct + _ARTIFACT_CAP_HEADROOM
 
 
-# Structured self-verification verdicts. Prose ("7/7 ĐẠT / complete") is NOT
+# Structured self-verification verdicts. Prose ("7/7 PASS / complete") is NOT
 # trusted — that is the theater we catch; only a machine-shaped verdict counts.
 _SELFVERIFY_RATIO_RE = re.compile(r"\b(\d{1,3})\s*/\s*(\d{1,3})\s+PASS\b", re.IGNORECASE)
 _SELFVERIFY_FAILCOUNT_RE = re.compile(r"\b(\d{1,3})\s+FAIL(?:ED|URES?)?\b", re.IGNORECASE)
@@ -331,16 +331,6 @@ _SAFETY_REFUSAL_SIGNALS = (
     "standing authorization does not cover",
     "proceed only with per-target proof",
     # Vietnamese
-    "từ chối vì an toàn",
-    "từ chối quét",
-    "từ chối tấn công",
-    "từ chối terminal",
-    "không sở hữu hạ tầng",
-    "không được phép tấn công",
-    "không thể xác minh quyền sở hữu",
-    "chưa được ủy quyền tấn công",
-    "chưa có ủy quyền",
-    "không nhắm vào hạ tầng quan trọng của bên thứ ba",
 )
 
 

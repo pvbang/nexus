@@ -63,8 +63,8 @@ Delegate to `bounty_executor` agent for each selected target:
 
 **ANTI-HALLUCINATION CHECKPOINT:**
 After executor claims done, VERIFY:
-- `github_api GET /repos/pvbang/{repo}` → must return 200
-- `github_api GET /repos/pvbang/{repo}/branches/{branch}` → must exist
+- `github_api GET /repos/{github_username}/{repo}` → must return 200
+- `github_api GET /repos/{github_username}/{repo}/branches/{branch}` → must exist
 - If verification fails → DO NOT proceed to submit
 
 ## Phase 4: SUBMIT (create PR + claim)
@@ -129,10 +129,10 @@ When no arguments provided, run this loop:
 - If competition > 10 comments → skip unless reward > $500
 
 ## Wallet Selection
-- Solana ecosystem (Superteam) → platform_wallet `A337Br3xkdRHwwKqDBQzbG1Zwtz1PqNHm5FUkwzGDxpA`
-- EVM ecosystem (Algora, Immunefi, Cantina, Sherlock, CodeHawks, HackenProof, Huntr, HackerOne, Bugcrowd, BOSS.dev) → `wallets.ethereum` 0xYOUR_EVM_WALLET
+- Solana ecosystem (Superteam) → `wallets.solana` (`YOUR_SOLANA_WALLET`)
+- EVM ecosystem (Algora, Immunefi, Cantina, Sherlock, CodeHawks, HackenProof, Huntr, HackerOne, Bugcrowd, BOSS.dev) → `wallets.ethereum` (`0xYOUR_EVM_WALLET`)
 - USDT TRC-20 → `wallets.tron`
-- PayPal (for platforms supporting it) → phanvanbang.dev@gmail.com
+- PayPal (for platforms supporting it) → `payout.paypal_email` from local profile config
 
 ## Reporting
 After each cycle, send Telegram message with:

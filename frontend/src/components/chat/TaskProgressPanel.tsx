@@ -221,9 +221,14 @@ function TaskRow({
 }) {
   const { icon } = statusMeta(task.status)
   const isActive = ACTIVE_STATUSES.has(task.status)
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [])
   const timeAgo = task.updated_at
     ? (() => {
-        const s = Math.floor((Date.now() - new Date(task.updated_at).getTime()) / 1000)
+        const s = Math.max(0, Math.floor((nowMs - new Date(task.updated_at).getTime()) / 1000))
         if (s < 60) return `${s}s ago`
         if (s < 3600) return `${Math.floor(s / 60)}m ago`
         return `${Math.floor(s / 3600)}h ago`
@@ -296,8 +301,10 @@ export function TaskProgressPanel({ sessionId }: TaskProgressPanelProps) {
   const [activeTab, setActiveTab] = useState<PanelTab>('tasks')
 
   useEffect(() => {
-    if (hasActiveProcess) setActiveTab('process')
-    else setActiveTab('tasks')
+    const id = requestAnimationFrame(() => {
+      setActiveTab(hasActiveProcess ? 'process' : 'tasks')
+    })
+    return () => cancelAnimationFrame(id)
   }, [hasActiveProcess])
 
   const loadData = useCallback(async () => {
@@ -327,9 +334,14 @@ export function TaskProgressPanel({ sessionId }: TaskProgressPanelProps) {
   }, [sessionId])
 
   useEffect(() => {
-    loadData()
+    const initialTimer = setTimeout(() => {
+      void loadData()
+    }, 0)
     const interval = setInterval(loadData, 5000)
-    return () => clearInterval(interval)
+    return () => {
+      clearTimeout(initialTimer)
+      clearInterval(interval)
+    }
   }, [loadData])
 
   const handleCancel = async (taskId: string) => {

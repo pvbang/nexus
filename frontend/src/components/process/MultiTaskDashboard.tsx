@@ -3,7 +3,7 @@
 // Dashboard for multiple concurrent tasks with tabs/accordion
 // ============================================================
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ListTodo,
@@ -152,9 +152,10 @@ function EventsPanel({ taskId }: { taskId: string }) {
 
 function useCompletionNotifier(tasks: TaskTabData[]) {
   const addNotification = useNotificationStore((s) => s.add)
-  const prevStatuses = useMemo(() => new Map<string, string>(), [])
+  const prevStatusesRef = useRef<Map<string, string>>(new Map())
 
   useEffect(() => {
+    const prevStatuses = prevStatusesRef.current
     for (const task of tasks) {
       const prev = prevStatuses.get(task.id)
       if (prev && prev !== task.status) {
@@ -166,7 +167,7 @@ function useCompletionNotifier(tasks: TaskTabData[]) {
       }
       prevStatuses.set(task.id, task.status)
     }
-  }, [tasks, prevStatuses, addNotification])
+  }, [tasks, addNotification])
 }
 
 // ---------------------------------------------------------------------------
@@ -192,6 +193,13 @@ export function MultiTaskDashboard({ className }: MultiTaskDashboardProps) {
     enabled: true,
   })
 
+  // Periodic clock state for computing live task durations purely
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 5000)
+    return () => clearInterval(timer)
+  }, [])
+
   // Merge live + API tasks
   const allTasks = useMemo<TaskTabData[]>(() => {
     const taskMap = new Map<string, TaskTabData>()
@@ -216,7 +224,7 @@ export function MultiTaskDashboard({ className }: MultiTaskDashboardProps) {
           status: live.status,
           progress: live.progress ?? 0,
           agentCount: 0,
-          duration: Math.floor((Date.now() - live.timestamp) / 1000),
+          duration: Math.max(0, Math.floor((nowMs - live.timestamp) / 1000)),
           stage: live.status,
         })
       }
@@ -237,25 +245,19 @@ export function MultiTaskDashboard({ className }: MultiTaskDashboardProps) {
     }
 
     return sortTasks(Array.from(taskMap.values()), sortKey)
-  }, [apiTasks, taskStatuses, agentStatuses, processTaskId, sortKey])
-
-  // Auto-select first task
-  useEffect(() => {
-    if (allTasks.length > 0 && !selectedTaskId) {
-      setSelectedTaskId(allTasks[0].id)
-    }
-    // If selected task was removed, reset
-    if (selectedTaskId && !allTasks.find((t) => t.id === selectedTaskId)) {
-      setSelectedTaskId(allTasks[0]?.id ?? null)
-    }
-  }, [allTasks, selectedTaskId])
+  }, [apiTasks, taskStatuses, agentStatuses, processTaskId, sortKey, nowMs])
 
   // Track completions
   useCompletionNotifier(allTasks)
 
+  const effectiveSelectedTaskId =
+    selectedTaskId && allTasks.some((t) => t.id === selectedTaskId)
+      ? selectedTaskId
+      : (allTasks[0]?.id ?? null)
+
   const selectedTask = useMemo(
-    () => allTasks.find((t) => t.id === selectedTaskId) ?? null,
-    [allTasks, selectedTaskId],
+    () => allTasks.find((t) => t.id === effectiveSelectedTaskId) ?? null,
+    [allTasks, effectiveSelectedTaskId],
   )
 
   const activeCount = useMemo(

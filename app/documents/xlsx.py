@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 ACCENT = "2563EB"
-BODY_FONT = "Calibri"  # font Excel an toàn dấu Việt (Excel không embed font)
+BODY_FONT = "Calibri"  # Unicode-safe Excel default font (Excel does not embed fonts)
 
 
 def xlsx_available() -> bool:

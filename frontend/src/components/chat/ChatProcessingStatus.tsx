@@ -112,10 +112,10 @@ export const ChatProcessingStatus = React.memo(function ChatProcessingStatus({
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 rounded-lg shadow-sm transition-colors"
           >
             <PlayCircle className="w-4 h-4" />
-            Tiếp tục nhiệm vụ
+            Resume task
             {resumeInfo && (
               <span className="text-green-200 text-xs ml-1">
-                (từ turn {resumeInfo.turn})
+                (from turn {resumeInfo.turn})
               </span>
             )}
           </button>

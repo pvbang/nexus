@@ -265,7 +265,10 @@ export function SessionInsights({ sessionId, onClose }: SessionInsightsProps) {
   }, [sessionId])
 
   useEffect(() => {
-    void fetchData()
+    const timer = setTimeout(() => {
+      void fetchData()
+    }, 0)
+    return () => clearTimeout(timer)
   }, [fetchData])
 
   const insights = useMemo(

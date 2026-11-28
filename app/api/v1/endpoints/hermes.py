@@ -1,8 +1,8 @@
 """
 Nexus - Hermes Agent API Endpoints.
 
-REST API for Hermes Agent capabilities — ALL chạy IN-PROCESS.
-Không cần subprocess, không cần cài thêm gì.
+REST API for Hermes Agent capabilities — runs fully in-process.
+No external subprocesses or extra runtime dependencies required.
 
 Endpoints:
     GET  /hermes/status       - Get status & capabilities

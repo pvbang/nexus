@@ -1,8 +1,8 @@
 """
 Nexus - Attachments Upload Endpoint.
 
-Cho phép upload tài liệu/ảnh, xử lý bằng MarkItDown,
-trả về markdown content để inject vào chat context.
+Handles document/image uploads, converts them via MarkItDown,
+and returns Markdown content for injection into chat context.
 """
 
 from typing import Any, Optional
@@ -29,13 +29,13 @@ async def upload_attachments(
     conversation_id: Optional[str] = Form(default=None),
 ) -> dict[str, Any]:
     """
-    Upload một hoặc nhiều tài liệu/ảnh.
+    Upload one or more documents or images.
 
-    Hỗ trợ: PDF, DOCX, PPTX, XLSX, images, CSV, JSON, HTML, code files...
-    Trả về markdown content đã convert bằng MarkItDown.
+    Supported: PDF, DOCX, PPTX, XLSX, images, CSV, JSON, HTML, source code, etc.
+    Returns Markdown content converted via MarkItDown.
 
-    File được stage theo conversation_id để sau đó materialize vào _work/
-    attachments/ của task — agent có thể đọc lại file gốc bất cứ lúc nào.
+    Files are staged per conversation_id and materialized into _work/
+    attachments/ for the task so agents can inspect the original files at any time.
     """
     if not files:
         raise HTTPException(status_code=400, detail="No files uploaded")
@@ -73,7 +73,7 @@ async def upload_attachments(
             "path": doc.original_path,
         })
 
-    # Tổng hợp context string
+    # Assemble combined context string
     successful = [r for r in results if r["success"]]
     context = ""
     indexed_docs: list[dict[str, Any]] = []
@@ -143,7 +143,7 @@ async def upload_attachments(
 
 @router.get("/supported-formats")
 async def get_supported_formats() -> dict[str, Any]:
-    """Trả về danh sách formats hỗ trợ."""
+    """Return the list of supported attachment formats."""
     categories = {
         "documents": [".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls"],
         "text": [".txt", ".md", ".csv", ".json", ".xml", ".yaml", ".yml", ".html"],

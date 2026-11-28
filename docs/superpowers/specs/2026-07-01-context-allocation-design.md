@@ -42,8 +42,8 @@ Not all 1472 sites are dangerous. Three findings reframe the problem:
 
 3. **A real schema-coupling gap exists.** `extract_did_what` (ledger_extract.py:73)
    recognises `## Summary|Conclusion|Final|Result` but **NOT** `## ACCOMPLISHED` —
-   the very heading the engine tells agents to write, nor the Vietnamese headings
-   that appear in real runs (`## Kết quả`, `## Kết luận`, `## BÁO CÁO HOÀN THÀNH`).
+   the very heading the engine tells agents to write, nor localized conclusion headings
+   that appear in real runs (`## Results`, `## Conclusions`, `## Completion Report`).
    So the did_what extractor usually falls through to the tail heuristic, which can
    capture `STILL MISSING` (undone work) instead of `ACCOMPLISHED` (done work).
 
@@ -77,7 +77,7 @@ for anything elided — never a silent hard `[:N]`.
 
 Preservation priority (highest → lowest), by SEMANTIC section:
 
-1. **ACCOMPLISHED / Summary / Conclusion / Kết quả / Kết luận** — done work. Inviolable.
+1. **ACCOMPLISHED / Summary / Conclusion / Final / Result** — done work. Inviolable.
 2. **STILL MISSING / next-focus** — remaining work. Inviolable (steers next turn).
 3. **KEY FINDINGS / numeric results** — elastic, `smart_truncate`.
 4. **Raw detail / tool output** — dropped first, replaced by an `activity_search` pointer.
@@ -107,7 +107,7 @@ keep_head_tail(text, head, tail, marker=True) -> str
 
 parse_output_sections(text) -> OrderedDict[str, str]
     # split an agent Output into its named sections (ACCOMPLISHED / KEY FINDINGS /
-    # STILL MISSING / Summary / Kết quả / Kết luận / BÁO CÁO …), EN + VI, case-insensitive.
+    # STILL MISSING / Summary / Conclusion / Result / Completion Report), case-insensitive.
     # Returns {section_title: body}; ungrouped preamble under key "".
 
 SECTION_PRIORITY: tuple    # canonical ordering used by allocate_tiered & extract.
@@ -126,8 +126,8 @@ convention in the ledger).
 
 ### Layer 2 — fix the ~6 sites via Layer 1
 
-- **EW (root schema fix):** `extract_did_what` gains `ACCOMPLISHED` + VI markers
-  (`Kết quả`, `Kết luận`, `Đã hoàn thành`, `Tóm lại`, `BÁO CÁO HOÀN THÀNH`) in its
+- **EW (root schema fix):** `extract_did_what` gains `ACCOMPLISHED` + additional conclusion
+  markers (`Final`, `Result`, `Completed`, `Completion Report`, `Deliverable`) in its
   Strategy-1 markers, and prefers **ACCOMPLISHED over STILL MISSING** when both
   exist (done-work is the did_what, not the todo). Reuses `parse_output_sections`.
 - **N1 TODO.md:** replace `read_text()[:3000]` — parse the append-log and keep the
@@ -177,7 +177,7 @@ carries an `activity_search` pointer.
   never drops a conclusion-tier fragment, shrinks details oldest-first, emits a
   recovery line.
 - **extract_did_what:** an output whose only heading is `## ACCOMPLISHED` returns
-  the accomplished text (not STILL MISSING); VI `## Kết quả` recognised; existing
+  the accomplished text (not STILL MISSING); `## Result` / `## Conclusion` recognised; existing
   Summary/Conclusion cases still pass (no regression).
 - **N1:** a long append-log TODO yields the LATEST status block, not the stale head.
 - **H1/H2/H3/M1:** over-cap inputs are cut on a word boundary with a marker, and

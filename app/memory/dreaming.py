@@ -297,7 +297,7 @@ class DreamingEngine:
         preference_signals = [
             "i prefer", "i like", "i want", "always use", "never use",
             "my style", "remember that", "important:", "note:",
-            "tôi thích", "tôi muốn", "luôn luôn", "ghi nhớ",
+            "i prefer", "i like", "always", "remember that",
         ]
         content_lower = content.lower()
         for signal in preference_signals:
@@ -308,7 +308,7 @@ class DreamingEngine:
         # Task outcomes (assistant messages with results)
         if role == "assistant" and any(w in content_lower for w in [
             "completed", "created", "generated", "found", "result:",
-            "hoàn thành", "đã tạo", "kết quả",
+            "completed", "created", "result",
         ]):
             score += 0.15
 

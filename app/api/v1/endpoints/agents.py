@@ -208,7 +208,7 @@ async def list_agents(
     limit: int = 100,
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Liệt kê tất cả agents."""
+    """List all agents."""
     stmt = select(AgentModel).order_by(AgentModel.created_at.desc()).limit(limit)
     if status:
         stmt = stmt.where(AgentModel.status == status)
@@ -243,7 +243,7 @@ async def get_agent(
     agent_id: UUID,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Lấy chi tiết agent."""
+    """Retrieve agent details."""
     result = await db.execute(select(AgentModel).where(AgentModel.id == agent_id))
     agent = result.scalar_one_or_none()
     if not agent:
@@ -298,7 +298,7 @@ async def spawn_agent(
     request: AgentCreate,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Spawn agent mới thủ công."""
+    """Manually spawn a new agent."""
     spawner = AgentSpawner(db)
     agent = await spawner.spawn_from_template(
         role=request.role,
@@ -336,7 +336,7 @@ async def update_agent(
     request: AgentUpdate,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Cập nhật thông tin agent."""
+    """Update agent attributes."""
     result = await db.execute(select(AgentModel).where(AgentModel.id == agent_id))
     agent = result.scalar_one_or_none()
     if not agent:

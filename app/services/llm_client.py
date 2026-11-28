@@ -1,7 +1,7 @@
 """
 Nexus - LLM Client Service (Multi-Provider) with Retry & Failover.
 
-Hỗ trợ providers:
+Supported providers:
 - bedrock:  AWS Bedrock (Claude, Llama, Titan)
 - openai:   OpenAI API (GPT-4o, GPT-4o-mini)
 - gemini:   Google Gemini (gemini-2.0-flash, gemini-pro)
@@ -173,7 +173,7 @@ def _create_client_for_provider(
     model: str = "",
 ) -> tuple[AsyncOpenAI, str]:
     """
-    Tạo AsyncOpenAI client phù hợp với provider.
+    Create an AsyncOpenAI client configured for the selected provider.
 
     Returns: (client, resolved_model)
     """
@@ -1192,7 +1192,7 @@ class LLMClient:
         max_tokens: int = 4096,
         max_json_retries: int = 2,
     ) -> dict[str, Any]:
-        """Chat và parse response thành JSON.
+        """Send a chat completion request and parse the response as JSON.
 
         Robust strategy:
         1. Request JSON via response_format if provider supports it

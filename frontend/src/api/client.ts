@@ -59,7 +59,7 @@ async function fetchWithTimeout(
     if (err instanceof DOMException && err.name === 'AbortError') {
       // Distinguish caller-abort from timeout-abort
       if (existingSignal?.aborted) throw err
-      throw new Error(`Request timed out after ${timeoutMs}ms: ${url}`)
+      throw new Error(`Request timed out after ${timeoutMs}ms: ${url}`, { cause: err })
     }
     throw err
   } finally {

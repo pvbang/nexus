@@ -152,7 +152,7 @@ export function KnowledgeGraph() {
   const [fullscreen, setFullscreen] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 })
-  const [dragging, setDragging] = useState<GraphNode | null>(null)
+  const draggingRef = useRef<GraphNode | null>(null)
   const [panning, setPanning] = useState(false)
   const panStart = useRef({ x: 0, y: 0 })
   const [canvasSize, setCanvasSize] = useState({ w: 900, h: 600 })
@@ -189,7 +189,12 @@ export function KnowledgeGraph() {
     }
   }, [filterType, canvasSize])
 
-  useEffect(() => { fetchGraph() }, [fetchGraph])
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void fetchGraph()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [fetchGraph])
 
   // ── Resize Observer ──
   useEffect(() => {
@@ -336,7 +341,7 @@ export function KnowledgeGraph() {
     const node = getNodeAt(cx, cy)
 
     if (node) {
-      setDragging(node)
+      draggingRef.current = node
       node.pinned = true
     } else {
       setPanning(true)
@@ -345,20 +350,20 @@ export function KnowledgeGraph() {
   }
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (dragging) {
+    if (draggingRef.current) {
       const rect = canvasRef.current?.getBoundingClientRect()
       if (!rect) return
-      dragging.x = (e.clientX - rect.left - panOffset.x) / zoom
-      dragging.y = (e.clientY - rect.top - panOffset.y) / zoom
+      draggingRef.current.x = (e.clientX - rect.left - panOffset.x) / zoom
+      draggingRef.current.y = (e.clientY - rect.top - panOffset.y) / zoom
     } else if (panning) {
       setPanOffset({ x: e.clientX - panStart.current.x, y: e.clientY - panStart.current.y })
     }
   }
 
   const handleMouseUp = () => {
-    if (dragging) {
-      dragging.pinned = false
-      setDragging(null)
+    if (draggingRef.current) {
+      draggingRef.current.pinned = false
+      draggingRef.current = null
     }
     setPanning(false)
   }

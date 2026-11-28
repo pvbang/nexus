@@ -1,7 +1,7 @@
 """
 Nexus - Configuration Management.
 
-Sử dụng pydantic-settings để quản lý cấu hình từ env vars.
+Uses pydantic-settings to manage configuration from environment variables.
 """
 
 from functools import lru_cache
@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     # --- Redis ---
     redis_url: str = "redis://localhost:6379/0"
 
-    # --- Core LLM (model mạnh nhất cho Core Agent) ---
+    # --- Core LLM (primary reasoning model for Core Agent) ---
     # bedrock | openai | gemini | openrouter | deepseek | groq | xai | mistral |
     # together | fireworks | cerebras | moonshot | deepinfra | dashscope | local | kilo
     core_llm_provider: str = "bedrock"
@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     core_llm_base_url: str = ""
     core_llm_model: str = "us.anthropic.claude-opus-4-6-v1"
 
-    # --- Agent LLM (model tiết kiệm cho sub-agents) ---
+    # --- Agent LLM (cost-efficient model for sub-agents) ---
     agent_llm_provider: str = "openrouter"
     agent_llm_api_key: str = ""
     agent_llm_base_url: str = "https://openrouter.ai/api/v1"
@@ -78,8 +78,8 @@ class Settings(BaseSettings):
     #   True  → always on (operator opt-in).
     #   False → always off (e.g. static/long-lived key, or bedrock no longer used).
     aws_token_refresh_enabled: Optional[bool] = None
-    # URL to fetch refreshed AWS session token (e.g. from Grafana Infinity / STS bridge)
-    aws_token_refresh_url: str = "https://agentic-backend-grafana.capitol.ai:443"
+    # Optional URL to fetch refreshed AWS session token (e.g. STS bridge endpoint)
+    aws_token_refresh_url: str = ""
     aws_token_refresh_interval: int = 14400  # Default 4 hours in seconds
     # Grafana auth for token refresh (Basic Auth or Bearer token)
     aws_token_refresh_auth_user: str = ""
@@ -139,13 +139,13 @@ class Settings(BaseSettings):
     docker_sandbox_network: bool = True  # Upgraded: agents need network access
 
     # --- External Access ---
-    # Public URL base cho dev servers. User bên ngoài truy cập qua link này.
-    # Để trống = tự detect IP public. Ví dụ: "http://103.45.67.89"
+    # Public URL base for dev servers used by external preview links.
+    # Leave empty to auto-detect public IP. Example: "https://preview.example.com"
     external_base_url: str = ""
     # Public hostname/IP for dev server preview URLs (used when running in Docker)
     # Env: NEXUS_PUBLIC_HOST
     public_host: str = ""
-    # Tự động mở port trên firewall (ufw/iptables) khi start dev server
+    # Automatically open firewall port (ufw/iptables) when starting a dev server
     auto_open_firewall_port: bool = True
 
     # --- Project Builder ---

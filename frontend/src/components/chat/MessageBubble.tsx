@@ -265,7 +265,7 @@ function CopyButton({ text }: { text: string }) {
           ? 'bg-green-100 text-green-600 dark:bg-green-900/40 dark:text-green-400'
           : 'bg-white/80 text-gray-500 hover:text-gray-700 hover:bg-white dark:bg-[#2a2a45]/80 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-[#2a2a45]',
       )}
-      title={copied ? 'Đã copy!' : 'Copy nội dung'}
+      title={copied ? 'Copied!' : 'Copy content'}
     >
       {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
     </button>

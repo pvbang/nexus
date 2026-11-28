@@ -155,8 +155,8 @@ function getEventLabel(evt: ProcessEvent): string {
     case 'next_turn_plan': return `🗺️ Next turn plan`
     case 'swarm_round':
     case 'swarm_round_start': return `🗣️ Debate Round ${evtNum(evt, 'round') || ''}`
-    case 'debate_proposal': return `🗣️ ${agent}: đưa ra quan điểm`
-    case 'debate_rebuttal': return `⚔️ ${agent}: phản biện`
+    case 'debate_proposal': return `🗣️ ${agent}: submitted proposal`
+    case 'debate_rebuttal': return `⚔️ ${agent}: submitted rebuttal`
     case 'debate_critique': return `📝 Critique: ${content.slice(0, 60)}`
     case 'debate_revision': return `✏️ Revision: ${agent}`
     case 'debate_verdict': return `🧑‍⚖️ Verdict`

@@ -105,7 +105,7 @@ export function PluginManager() {
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
         if (message.includes('404')) {
-          throw new Error('Plugins API not available — this feature may not be enabled on your server')
+          throw new Error('Plugins API not available — this feature may not be enabled on your server', { cause: err })
         }
         throw err
       }

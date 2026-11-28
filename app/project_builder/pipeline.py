@@ -1,10 +1,10 @@
 """
 Nexus - Project Builder Pipeline.
 
-End-to-end pipeline cho tự động build full project:
+End-to-end pipeline for automated full-stack project generation:
 Blueprint → Scaffold → Implement → Test → Visual QA → Iterate → Deliver
 
-Tích hợp tất cả components của project_builder module.
+Integrates all components of the project_builder subsystem.
 """
 
 from __future__ import annotations
@@ -51,25 +51,25 @@ PROJECTS_DIR = Path(os.environ.get("WORKSPACE_DIR", "workspace_data")) / "projec
 
 PROJECT_BUILDER_PRODUCTION_STANDARDS = (
     "\n\n## Production Standards for Project Generation:\n"
-    "- PHẢI dùng modern framework (React/Next.js/Vue + FastAPI/Express/NestJS)\n"
-    "- PHẢI có proper project structure (src/, components/, api/, etc.)\n"
-    "- PHẢI có authentication (login/register) nếu app có user concept\n"
-    "- PHẢI có database schema + migrations\n"
-    "- PHẢI có environment config (.env, config files)\n"
-    "- PHẢI responsive design (mobile-first)\n"
-    "- PHẢI có error boundaries, loading states, 404 pages\n"
-    "- PHẢI deploy local sau khi build xong\n"
-    "- KHÔNG BAO GIỜ chỉ tạo single HTML file cho website request\n"
+    "- MUST use a modern framework (React/Next.js/Vue + FastAPI/Express/NestJS)\n"
+    "- MUST have a clean project structure (src/, components/, api/, etc.)\n"
+    "- MUST include authentication (login/register) when user accounts apply\n"
+    "- MUST include database schema and migrations when persistence applies\n"
+    "- MUST include environment configuration (.env.example, config files)\n"
+    "- MUST implement responsive mobile-first design\n"
+    "- MUST include error boundaries, loading states, and 404 handling\n"
+    "- MUST start and verify locally after building\n"
+    "- NEVER deliver only a single bare HTML file for a full web app request\n"
 )
 
 
 class ProjectBuilderPipeline:
-    """End-to-end pipeline cho tự động build full project.
+    """End-to-end pipeline for automated full project generation.
 
     Pipeline phases:
-        1. Blueprint — LLM thiết kế project hoàn chỉnh
-        2. Scaffold — Tạo project structure + install dependencies
-        3. Implement — Code từng file theo implementation order
+        1. Blueprint — LLM designs the complete project architecture
+        2. Scaffold — Create project structure and install dependencies
+        3. Implement — Generate source files following implementation order
         4. Build & Test — Compile, check errors
         5. Visual QA — Screenshot pages, check UI quality
         6. Iterate — Fix issues, rebuild, recheck
@@ -116,20 +116,20 @@ class ProjectBuilderPipeline:
     async def execute(
         self, request: str, user_id: str = "default",
     ) -> ProjectResult:
-        """Build full project từ mô tả requirements.
+        """Build a complete project from a natural-language requirements description.
 
         Flow:
             1. phase_blueprint() → ProjectBlueprint
             2. phase_scaffold() → ScaffoldResult
             3. phase_implement() → implement all files
             4. phase_build_and_test() → BuildResult + TestResult
-            5. phase_visual_qa() → list[VisualQAResult] (nếu có dev server)
-            6. phase_iterate() → fix loop cho đến khi quality đạt
+            5. phase_visual_qa() → list[VisualQAResult] (if dev server is running)
+            6. phase_iterate() → automated refinement loop until quality target is met
             7. Return ProjectResult
 
-        Mỗi phase emit events qua event_callback.
-        Bất kỳ phase nào fail → log error, continue nếu có thể,
-        hoặc return partial result.
+        Each phase emits structured progress events via event_callback.
+        If any phase fails, logs the error, continues when safe,
+        or returns partial results.
         """
         start_ts = time.time()
         result = ProjectResult()
@@ -191,7 +191,7 @@ class ProjectBuilderPipeline:
                 "build_ok": build_result.success,
             })
 
-            # Phase 5: Visual QA (nếu có dev server)
+            # Phase 5: Visual QA (when dev server is available)
             visual_results: list[VisualQAResult] = []
             try:
                 await self._emit("project_phase", {
@@ -254,7 +254,7 @@ class ProjectBuilderPipeline:
     # ================================================================
 
     async def phase_blueprint(self, request: str) -> ProjectBlueprint:
-        """Phase 1: Generate project blueprint từ requirements."""
+        """Phase 1: Generate project blueprint from requirements."""
         logger.info("phase_blueprint_start", request_len=len(request))
 
         # Detect environment runtimes and inject constraints into request
@@ -275,10 +275,10 @@ class ProjectBuilderPipeline:
     async def phase_scaffold(
         self, blueprint: ProjectBlueprint,
     ) -> ScaffoldResult:
-        """Phase 2: Tạo project structure + install dependencies.
+        """Phase 2: Create project scaffold and install dependencies.
 
-        1. Tạo project directory
-        2. Viết scaffold files (từ template hoặc blueprint)
+        1. Create project directory
+        2. Write scaffold files (from template or blueprint)
         3. Install dependencies (npm install / pip install)
         """
         logger.info("phase_scaffold_start", project=blueprint.name)
@@ -364,15 +364,15 @@ class ProjectBuilderPipeline:
     async def phase_implement(
         self, blueprint: ProjectBlueprint,
     ) -> list[ImplementResult]:
-        """Phase 3: Code từng file theo implementation order.
+        """Phase 3: Generate source files in phased implementation order.
 
-        Cho mỗi phase trong implementation_order:
-        1. Xác định files cần viết (từ blueprint.get_files_for_phase)
-        2. LLM generate code cho file đó
+        For each phase in implementation_order:
+        1. Identify target files via blueprint.get_files_for_phase
+        2. Generate file contents via LLM
         3. Write file to project directory
         4. Emit progress event
 
-        Context window management: chỉ pass relevant files, không ALL.
+        Context window management: passes only relevant files rather than the entire tree.
         """
         logger.info(
             "phase_implement_start",
@@ -519,7 +519,7 @@ class ProjectBuilderPipeline:
     async def phase_visual_qa(
         self, server_url: str, pages: list[PageSpec],
     ) -> list[VisualQAResult]:
-        """Phase 5: Visual QA — screenshot + analyze mỗi page."""
+        """Phase 5: Visual QA — capture screenshots and evaluate each page."""
         logger.info(
             "phase_visual_qa_start",
             url=server_url,
@@ -559,7 +559,7 @@ class ProjectBuilderPipeline:
         1. iteration_ctrl.evaluate_iteration() → decision
         2. If done/stalled/max_reached → break
         3. iteration_ctrl.plan_fixes() → list[FixPlan]
-        4. Apply fixes (write_file hoặc apply_diff)
+        4. Apply targeted fixes (write_file or apply_diff)
         5. Rebuild + retest
         6. Record iteration
         7. Check should_continue()
@@ -657,7 +657,7 @@ class ProjectBuilderPipeline:
         blueprint: ProjectBlueprint,
         existing_files: list[str],
     ) -> ImplementResult:
-        """Generate code cho single file bằng LLM.
+        """Generate source code for a single file via LLM.
 
         Context injection:
         - Tech stack info

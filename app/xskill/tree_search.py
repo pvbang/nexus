@@ -1,16 +1,16 @@
 """
 Nexus - Tree Search Planning Engine.
 
-Port từ XSkill eval/search/tree.py pattern, adapt cho multi-step planning.
+Tree-search planner adapted for multi-step agent task planning.
 
-Core concept: Khi gặp complex task, thay vì greedy execution (1 path),
-explore nhiều approaches song song và chọn path tốt nhất thông qua
-beam search với LLM-as-judge scoring.
+Core concept: for complex tasks, instead of greedy single-path planning,
+explores multiple approaches in parallel and selects the optimal path via
+beam search with LLM-as-judge scoring.
 
 Architecture:
-- PlanNode: Đại diện một bước trong plan tree
-- PlanTree: Container quản lý toàn bộ tree + traversal/pruning
-- TreeSearchPlanner: Async engine dùng LLM để expand/evaluate/select
+- PlanNode: Represents a single step in the plan tree
+- PlanTree: Manages the full search tree, traversal, and pruning
+- TreeSearchPlanner: Async engine using an LLM to expand, score, and select
 """
 
 import asyncio
@@ -34,9 +34,9 @@ logger = structlog.get_logger(__name__)
 @dataclass
 class PlanNode:
     """
-    Một node trong plan tree, đại diện cho một action/step.
+    A single node in the plan tree representing one action or step.
 
-    Inspired by XSkill SearchNode nhưng đơn giản hoá cho planning use case.
+    Streamlined search node representation for task planning.
     """
 
     node_id: str = field(default_factory=lambda: str(uuid4()))
@@ -52,7 +52,7 @@ class PlanNode:
     created_at: float = field(default_factory=time.time)
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize node thành dict."""
+        """Serialize node to a dictionary."""
         return {
             "node_id": self.node_id,
             "parent_id": self.parent_id,
@@ -89,11 +89,11 @@ class PlanNode:
 
 class PlanTree:
     """
-    Container cho toàn bộ plan tree.
+    Container managing the entire plan tree.
 
-    Quản lý nodes, traversal, pruning và selection.
-    Inspired by XSkill tree structure nhưng dùng flat dict thay vì
-    parent/children references để dễ serialize.
+    Handles node storage, traversal, pruning, and best-path selection.
+    Uses a flat dictionary keyed by node ID rather than nested
+    object references for clean JSON serialization.
     """
 
     def __init__(self, root: PlanNode) -> None:
@@ -112,7 +112,7 @@ class PlanTree:
         reasoning: str = "",
         metadata: Optional[dict[str, Any]] = None,
     ) -> PlanNode:
-        """Thêm child node cho *parent_id*. Trả về node mới."""
+        """Attach a child node under *parent_id* and return the new node."""
         parent = self.nodes.get(parent_id)
         if parent is None:
             raise KeyError(f"Parent node {parent_id!r} not found in tree")
@@ -131,19 +131,19 @@ class PlanTree:
     # -- Query -----------------------------------------------------------
 
     def get_node(self, node_id: str) -> PlanNode:
-        """Lấy node theo ID, raise KeyError nếu không tìm thấy."""
+        """Retrieve a node by ID, raising KeyError if missing."""
         node = self.nodes.get(node_id)
         if node is None:
             raise KeyError(f"Node {node_id!r} not found")
         return node
 
     def get_children(self, node_id: str) -> list[PlanNode]:
-        """Trả về danh sách children của một node."""
+        """Return child nodes for the given node ID."""
         node = self.get_node(node_id)
         return [self.nodes[cid] for cid in node.children if cid in self.nodes]
 
     def get_path_to_node(self, node_id: str) -> list[PlanNode]:
-        """Trả về path từ root đến node (inclusive)."""
+        """Return the inclusive path from root to the specified node."""
         path: list[PlanNode] = []
         current_id: Optional[str] = node_id
         while current_id is not None:
@@ -155,7 +155,7 @@ class PlanTree:
         return list(reversed(path))
 
     def get_leaf_nodes(self) -> list[PlanNode]:
-        """Trả về tất cả leaf nodes (không có children hoặc children đều pruned)."""
+        """Return all active leaf nodes (no unpruned children)."""
         leaves: list[PlanNode] = []
         for node in self.nodes.values():
             if node.status == "pruned":
@@ -170,7 +170,7 @@ class PlanTree:
         return leaves
 
     def get_nodes_at_depth(self, depth: int) -> list[PlanNode]:
-        """Trả về tất cả nodes tại một depth nhất định (trừ pruned)."""
+        """Return all non-pruned nodes at a given depth."""
         return [
             n
             for n in self.nodes.values()
@@ -180,7 +180,7 @@ class PlanTree:
     # -- Pruning ---------------------------------------------------------
 
     def prune(self, node_id: str) -> None:
-        """Mark subtree rooted tại *node_id* là pruned (recursive)."""
+        """Recursively mark the subtree rooted at *node_id* as pruned."""
         node = self.nodes.get(node_id)
         if node is None:
             return
@@ -192,9 +192,9 @@ class PlanTree:
 
     def select_best_path(self) -> list[PlanNode]:
         """
-        Walk tree từ root, mỗi depth chọn child có score cao nhất.
+        Walk the tree from root, selecting the highest-scoring child at each depth.
 
-        Trả về list[PlanNode] từ root đến leaf đã chọn.
+        Returns list[PlanNode] from root to the selected leaf.
         """
         path: list[PlanNode] = [self.root]
         current = self.root
@@ -218,7 +218,7 @@ class PlanTree:
     # -- Serialization ---------------------------------------------------
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize toàn bộ tree thành dict."""
+        """Serialize the entire tree into a dictionary."""
         return {
             "root_id": self.root.node_id,
             "best_path": list(self.best_path),
@@ -296,9 +296,9 @@ class TreeSearchPlanner:
     Tree Search Planning Engine.
 
     Pipeline:
-    1. Generate root node từ task description
-    2. Expand: cho mỗi leaf, generate *branching_factor* children (LLM call)
-    3. Evaluate: score mỗi node (LLM-as-judge)
+    1. Generate root node from task description
+    2. Expand: for each leaf, generate *branching_factor* children via LLM
+    3. Evaluate: score each node using LLM-as-judge
     4. Prune: keep top *beam_width* nodes per depth
     5. Repeat until *max_depth*
     6. Select best path
@@ -331,11 +331,11 @@ class TreeSearchPlanner:
         Full planning pipeline: expand → evaluate → prune → repeat → select.
 
         Args:
-            task: Mô tả task cần plan.
-            context: Thông tin bổ sung (domain, constraints, …).
+            task: Task description to plan.
+            context: Additional context (domain, constraints, etc.).
 
         Returns:
-            PlanTree đã có best_path selected.
+            PlanTree with best_path populated.
         """
         logger.info(
             "tree_search_start",
@@ -435,9 +435,9 @@ class TreeSearchPlanner:
         context: str = "",
     ) -> list[PlanNode]:
         """
-        Generate *branching_factor* children cho một node bằng LLM.
+        Generate *branching_factor* candidate children for a node via LLM.
 
-        Returns danh sách child PlanNode đã add vào tree.
+        Returns the list of newly added child PlanNodes.
         """
         node = tree.get_node(node_id)
         node.status = "expanding"
@@ -509,7 +509,7 @@ class TreeSearchPlanner:
         task: str,
     ) -> float:
         """
-        Score một node (0-1) bằng LLM-as-judge.
+        Score a node (0-1) using LLM-as-judge.
 
         Evaluates: feasibility, progress toward goal, efficiency.
         """
@@ -558,7 +558,7 @@ class TreeSearchPlanner:
     # -- Prune -----------------------------------------------------------
 
     def _prune_beam(self, tree: PlanTree, depth: int) -> None:
-        """Keep top *beam_width* nodes tại *depth*, prune phần còn lại."""
+        """Retain top *beam_width* nodes at *depth* and prune the rest."""
         nodes_at_depth = tree.get_nodes_at_depth(depth)
         if len(nodes_at_depth) <= self.beam_width:
             return
@@ -581,12 +581,12 @@ class TreeSearchPlanner:
     # -- Post-processing -------------------------------------------------
 
     def select_best_path(self, tree: PlanTree) -> list[PlanNode]:
-        """Wrapper: Walk tree chọn highest-scored children tại mỗi depth."""
+        """Walk the tree selecting the highest-scored child at each depth."""
         return tree.select_best_path()
 
     def plan_to_steps(self, tree: PlanTree) -> list[dict[str, Any]]:
         """
-        Convert best path thành executable step list.
+        Convert the selected best path into an executable step list.
 
         Returns:
             [{"step": 1, "action": "...", "reasoning": "...", "score": 0.9}, ...]

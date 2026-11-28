@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 
 class TaskCreate(BaseModel):
-    """Schema tạo task mới."""
+    """Schema for creating a new task."""
 
     title: str = Field(..., min_length=1, max_length=500)
     description: Optional[str] = None
@@ -25,7 +25,7 @@ class TaskCreate(BaseModel):
 
 
 class TaskResponse(BaseModel):
-    """Schema trả về thông tin task."""
+    """Schema for task responses."""
 
     id: UUID
     title: str
@@ -44,7 +44,7 @@ class TaskResponse(BaseModel):
 
 
 class TaskStatusUpdate(BaseModel):
-    """Cập nhật trạng thái task."""
+    """Schema for updating task status."""
 
     status: str
     result: Optional[dict[str, Any]] = None
@@ -57,7 +57,7 @@ class TaskStatusUpdate(BaseModel):
 
 
 class AgentCreate(BaseModel):
-    """Schema tạo agent mới (có thể do Core Agent tự tạo)."""
+    """Schema for spawning a new agent (manual or Core Agent initiated)."""
 
     name: str = Field(..., min_length=1, max_length=255)
     role: str = Field(..., min_length=1, max_length=255)
@@ -76,7 +76,7 @@ class AgentCreate(BaseModel):
 
 
 class AgentResponse(BaseModel):
-    """Schema trả về thông tin agent."""
+    """Schema for agent responses."""
 
     id: UUID
     name: str
@@ -102,7 +102,7 @@ class AgentResponse(BaseModel):
 
 
 class AgentUpdate(BaseModel):
-    """Schema cập nhật agent."""
+    """Schema for updating an agent."""
 
     name: Optional[str] = Field(default=None, min_length=1, max_length=255)
     description: Optional[str] = None
@@ -126,7 +126,7 @@ class AgentUpdate(BaseModel):
 
 
 class MessageCreate(BaseModel):
-    """Schema tạo tin nhắn."""
+    """Schema for creating a message."""
 
     content: str = Field(..., min_length=1)
     receiver_id: Optional[UUID] = None
@@ -137,7 +137,7 @@ class MessageCreate(BaseModel):
 
 
 class MessageResponse(BaseModel):
-    """Schema trả về tin nhắn."""
+    """Schema for message responses."""
 
     id: UUID
     sender_id: Optional[UUID]
@@ -191,7 +191,7 @@ class ChatResponse(BaseModel):
 
 
 class ToolRegister(BaseModel):
-    """Schema đăng ký tool mới."""
+    """Schema for registering a new tool."""
 
     name: str
     description: str
@@ -202,7 +202,7 @@ class ToolRegister(BaseModel):
 
 
 class ToolResponse(BaseModel):
-    """Schema trả về thông tin tool."""
+    """Schema for tool responses."""
 
     id: UUID
     name: str

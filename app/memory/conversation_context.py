@@ -1,13 +1,13 @@
 """
 Nexus - Conversation Context Manager.
 
-Lấy cảm hứng từ claude-mem: ghi nhớ lịch sử hội thoại, nén context cũ,
-inject vào mỗi lượt trả lời để agent hiểu liên tục yêu cầu của user.
+Manages conversation history, compresses older turns, and injects
+relevant prior context into each turn for multi-turn continuity.
 
 3-layer context strategy:
-1. Recent messages (last N) → inject nguyên bản vào messages array
-2. Older messages → nén thành summary paragraph
-3. XSkill knowledge → đã có sẵn trong orchestrator
+1. Recent messages (last N) → injected verbatim into the messages array
+2. Older messages → compressed into a summary paragraph
+3. XSkill knowledge → injected separately by the orchestrator
 
 Enhanced (Phase 2 - Hermes-agent):
 4. Compression continuation → when compressed, link child conversation_id via parent
@@ -41,7 +41,7 @@ async def load_conversation_history(
     current_message_content: Optional[str] = None,
 ) -> list[dict[str, str]]:
     """
-    Load lịch sử hội thoại từ DB cho conversation_id.
+    Load conversation history from the database for conversation_id.
 
     Uses the SAME DB session as the caller (simple SELECT, no writes).
     This avoids connection pool exhaustion that can block SSE streaming.
@@ -140,13 +140,13 @@ def build_context_messages(
     llm: Any = None,
 ) -> tuple[list[dict[str, str]], Optional[str]]:
     """
-    Xây dựng messages array từ lịch sử, với compression cho context dài.
+    Build the messages array from history with progressive compression for long contexts.
 
-    Strategy (lấy cảm hứng từ claude-mem progressive disclosure):
-    - Nếu <= SUMMARY_TRIGGER messages → trả về nguyên bản
-    - Nếu > SUMMARY_TRIGGER → chia thành:
-      * Older messages → nén thành 1 summary block (text)
-      * Recent messages → giữ nguyên
+    Strategy (progressive disclosure):
+    - If <= SUMMARY_TRIGGER messages → return verbatim
+    - If > SUMMARY_TRIGGER → split into:
+      * Older messages → compressed into a single summary block
+      * Recent messages → preserved verbatim
 
     Returns:
         (recent_messages, summary_text)
@@ -173,12 +173,12 @@ def build_context_messages(
 
 def _compress_messages_to_summary(messages: list[dict[str, str]]) -> str:
     """
-    Nén danh sách messages cũ thành summary text ngắn gọn.
+    Compress older messages into a concise summary string.
 
-    Claude-mem approach: Thay vì gọi LLM để nén (tốn token + latency),
-    ta dùng heuristic extraction — lấy các user requests + assistant key points.
+    Heuristic approach: instead of an extra LLM call (adding token cost and latency),
+    extracts user requests and assistant key points deterministically.
 
-    Format output giống claude-mem observation summary:
+    Formats output as a structured observation summary:
     "[Earlier conversation summary]\\n- User asked about X\\n- Assistant provided Y\\n..."
     """
     if not messages:
@@ -203,7 +203,7 @@ def _compress_messages_to_summary(messages: list[dict[str, str]]) -> str:
         elif role == "assistant":
             # Extract assistant's key response — 500 chars to capture the core
             # answer including key data/numbers. 150 was far too short: an answer
-            # like "GDP VN 2024 tăng 7.09%, driven by..." was truncated to useless.
+            # like "GDP 2024 grew 7.09%, driven by..." was truncated to useless fragments.
             snippet = content[:500].replace("\n", " ")
             line = f"- Assistant: {snippet}"
         elif role == "system":
@@ -234,9 +234,9 @@ def inject_history_into_messages(
     history: list[dict[str, str]],
 ) -> list[dict[str, str]]:
     """
-    Xây dựng messages array hoàn chỉnh với lịch sử hội thoại.
+    Build the complete messages array including conversation history.
 
-    Layout (giống claude-mem context injection):
+    Layout (progressive context injection):
     1. System prompt (with optional history summary appended)
     2. [Older history summary as system context — if exists]
     3. Recent conversation messages (user/assistant alternating)
@@ -294,10 +294,10 @@ def build_swarm_context_from_history(
     current_message: str,
 ) -> str:
     """
-    Xây dựng context string cho swarm pipeline từ lịch sử hội thoại.
+    Build a plain-text context string for multi-agent pipelines from conversation history.
 
-    Swarm pipeline không dùng messages array mà dùng plain text context.
-    Tạo context paragraph chứa summary + current question.
+    Multi-agent pipelines consume a plain-text context block rather than a messages array.
+    Produces a context paragraph combining prior summary and the current request.
 
     Args:
         history: Raw history from load_conversation_history()

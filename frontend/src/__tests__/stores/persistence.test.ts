@@ -8,7 +8,7 @@ import {
   getStageByTask,
 } from '@/stores/process/persistence'
 
-const LS_KEY = 'mekongai_task_state'
+const LS_KEY = 'nexus_task_state'
 
 describe('process persistence (keyed by taskId)', () => {
   beforeEach(() => {

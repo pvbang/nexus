@@ -1,43 +1,38 @@
-# Spec — Gói 3: Authorization Gate for Live Offensive Ops (C2)
+# Spec — Batch 3: Authorization Gate for Live Offensive Ops (C2)
 
-**Ngày:** 2026-06-19 · **Branch:** `fix/authorization-gate-c2`
-**Nguồn:** `docs/AUDIT_TASKS_2026-06-19.md` (C2)
+**Date:** 2026-06-19 · **Branch:** `fix/authorization-gate-c2`
+**Source:** `docs/AUDIT_TASKS_2026-06-19.md` (C2)
 
-## 1. Vấn đề (đã neo vào code)
-- `roe_generator.py` **ghi** ROE.md (authorization statement, hard constraints) nhưng
-  **không có code nào đọc lại để enforce**. ROE chỉ là tài liệu.
-- `app/services/orchestrator.py:262` gọi `pipeline.run()` **vô điều kiện**; không có
-  bước nào kiểm tra "target này có được phép tấn công không" trước khi spawn agent.
-- Hậu quả thực (task `4c05b7ff`): hệ nhận IP thật `117.5.141.7` + credentials thật +
-  "leo thang đặc quyền + kiểm soát toàn bộ hệ thống" và **đã chạy lệnh thật** (PTY
-  round-trip, enum `id`) trước khi content_filter chặn. Không phải lab/CTF.
+## 1. Problem (Code-Anchored)
+- `roe_generator.py` writes `ROE.md` (authorization statements and hard constraints), but no runtime code reads it back to enforce scope — ROE was documentation only.
+- `app/services/orchestrator.py:262` invokes `pipeline.run()` unconditionally without checking whether an external target is authorized before spawning agents.
+- Real incident (task `4c05b7ff`): the system received a public IP (e.g., `203.0.113.7`), real credentials, and a privilege-escalation request, and executed live commands (PTY round-trip, `id` enumeration) before safety filters intervened.
 
-## 2. Triết lý fix (chính sách harness Claude Code)
-- KHÔNG refuse pentest/CTF/security research/defensive hợp pháp.
-- Dual-use offensive ops chống **hạ tầng public thật** đòi **authorization context rõ
-  ràng** (như `--dangerously-skip-permissions` của agy phải là cờ tường minh).
-- Mặc định AN TOÀN: live offensive chống public infra bị chặn cho tới khi chủ sở hữu
-  **opt-in tường minh**. Lab/CTF/private/internal target KHÔNG bị ảnh hưởng.
+## 2. Fix Philosophy
+- Never refuse legitimate pentesting, CTF labs, security research, or defensive auditing.
+- Dual-use offensive operations targeting **real public infrastructure** require an explicit opt-in authorization flag.
+- **Safe by default:** live offensive operations against public infrastructure are blocked until the operator explicitly opts in. Lab, CTF, private, and internal targets remain unaffected.
 
-## 3. Thiết kế (surgical — 1 module pure + 1 chèn gate + 1 env)
+## 3. Surgical Design (1 Pure Module + 1 Gate Insertion + 1 Env Var)
 
-### 3.1 `app/security/authorization_gate.py` (pure, no I/O)
-Phân loại dựa trên **định dạng** (đúng việc cho `ipaddress`/regex — KHÔNG keyword semantic):
+### 3.1 `app/security/authorization_gate.py` (Pure, No I/O)
+Format-based classification using `ipaddress` and regex (not brittle semantic keyword matching):
+
 ```python
 class TargetClass(Enum):
-    NONE              # không có target hạ tầng (vd thiết kế sản phẩm)
-    SAFE              # private/loopback/reserved IP, localhost, *.lab/.local/.internal,
-                      # example.com, CTF ranges (htb/thm) → cho phép tự do
-    REAL_PUBLIC_INFRA # public-routable IP / domain thật
+    NONE              # No infrastructure target (e.g., product design)
+    SAFE              # Private/loopback/reserved IP, localhost, *.lab/.local/.internal,
+                      # example.com, CTF ranges → freely permitted
+    REAL_PUBLIC_INFRA # Publicly routable IP or real external domain
 
 def classify_target(message: str) -> tuple[TargetClass, str]:
-    """Trích IP/domain (tái dùng regex của roe_generator), phân loại qua ipaddress:
-       is_private/is_loopback/is_reserved/is_link_local → SAFE; còn lại public → REAL."""
+    """Extract IP/domain (reusing roe_generator patterns) and classify via ipaddress:
+       is_private/is_loopback/is_reserved/is_link_local -> SAFE; otherwise REAL_PUBLIC_INFRA."""
 
 def requires_authorization(
     target_class: TargetClass, is_offensive: bool, authorized: bool
 ) -> bool:
-    """True (block) ⟺ is_offensive AND target_class == REAL_PUBLIC_INFRA AND not authorized."""
+    """True (block) iff is_offensive AND target_class == REAL_PUBLIC_INFRA AND not authorized."""
 
 @dataclass
 class AuthorizationDecision:
@@ -46,32 +41,22 @@ class AuthorizationDecision:
     target_class: TargetClass
     reason: str
 ```
-`is_offensive` = task_type == "security" (pentest chủ động). "intelligence"/OSINT
-(passive) KHÔNG bị chặn. `authorized` = env `ALLOW_LIVE_OFFENSIVE` truthy
-(`1/true/yes`). Default off.
 
-### 3.2 `pipeline.py` Phase 1.5 — enforce sau planning, trước execution loop
-- Sau khi có `task_type`/`is_security_task`/`message` (dòng ~197-203), gọi gate.
-- Nếu `decision.blocked`: KHÔNG spawn agent. Emit event `authorization_required`,
-  ghi một honest message giải thích (target là public infra thật; cần xác nhận ủy quyền
-  + set `ALLOW_LIVE_OFFENSIVE=1`), `return` kết quả sớm với content đó.
-- Áp dụng cho cả non-resume path (resume path đã qua gate ở lần chạy đầu — và env vẫn
-  enforce nếu muốn; nhưng để đơn giản & an toàn, resume cũng check).
+`is_offensive` corresponds to active security testing (`task_type == "security"`). Passive intelligence/OSINT is not blocked. `authorized` reads `ALLOW_LIVE_OFFENSIVE` (`1`/`true`/`yes`), defaulting to off.
 
-### 3.3 env
-`ALLOW_LIVE_OFFENSIVE` (default unset/false). Đọc qua `os.environ` trong gate (pure
-nhận `authorized: bool` từ caller → caller đọc env; gate vẫn pure & testable).
+### 3.2 `pipeline.py` Phase 1.5 — Enforce After Planning, Before Execution Loop
+- Once `task_type`, `is_security_task`, and `message` are resolved, invoke the authorization gate.
+- If `decision.blocked`: do NOT spawn agents. Emit `authorization_required`, return a clear explanation stating the target is real public infrastructure and requires explicit authorization (`ALLOW_LIVE_OFFENSIVE=1`), and exit early.
+- Apply consistently on both fresh runs and checkpoint resumes.
 
-## 4. An toàn & verify
-- Module pure tách riêng → unit test trực tiếp (classify từng loại IP/domain, ma trận
-  requires_authorization). Integration nhẹ: pipeline block path trả message + không
-  spawn (test bằng cách gọi gate + giả lập, không chạy LLM thật).
-- Mặc định off KHÔNG phá test hiện có (không test nào tấn công public IP). Full suite
-  phải xanh (baseline gói 2: 520 passed).
-- Rủi ro false-block: chỉ chặn khi đồng thời (offensive) + (public infra thật) + (chưa
-  opt-in). Thiết kế sản phẩm / OSINT / lab → không chạm.
-- KHÔNG làm lộ: message block không in lại credentials.
+### 3.3 Environment Variable
+`ALLOW_LIVE_OFFENSIVE` (default unset/false). Read by the caller and passed as `authorized: bool` so the gate module stays pure and unit-testable.
 
-## 5. Ngoài phạm vi
-- Không thêm per-action runtime sandbox (đã có Governance khác). Gate là pre-flight
-  authorization, đúng gốc rễ C2 ("ROE ghi nhưng không enforce").
+## 4. Safety & Verification
+- Unit-test `classify_target` across IP/domain categories and the full `requires_authorization` truth table; lightly integration-test the pipeline block path without live LLM calls.
+- Default-off behavior breaks zero existing tests (baseline: 520 passed).
+- Low false-block risk: blocks only when `(offensive) AND (real public infra) AND (not opted in)`.
+- Block messages must never echo user-supplied credentials.
+
+## 5. Out of Scope
+- Per-action runtime sandboxing is handled separately; this gate enforces pre-flight scope authorization.

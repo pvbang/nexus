@@ -1,9 +1,9 @@
 """
 Nexus - Project Builder Blueprint Generator.
 
-LLM-powered blueprint generation: phân tích user requirements → tạo
-ProjectBlueprint hoàn chỉnh với tech stack, components, data models,
-API endpoints, pages, dependencies, và implementation order.
+LLM-powered blueprint generation: analyzes user requirements to produce a
+complete ProjectBlueprint with tech stack, components, data models,
+API endpoints, pages, dependencies, and implementation order.
 """
 
 from __future__ import annotations
@@ -31,16 +31,16 @@ logger = structlog.get_logger(__name__)
 
 
 class BlueprintGenerator:
-    """Tạo bản thiết kế project hoàn chỉnh từ mô tả yêu cầu.
+    """Generate a complete project blueprint from a requirements description.
 
-    Sử dụng LLM để phân tích requirements → tech stack, file structure,
+    Uses an LLM to analyze requirements into tech stack, file structure,
     components, data models, API endpoints, pages, dependencies.
 
     Flow:
-        1. LLM phân tích → chọn tech stack phù hợp
-        2. LLM thiết kế → components, pages, data models, API
-        3. LLM lên kế hoạch → implementation order
-        4. Merge với template scaffold files
+        1. LLM analyzes requirements → selects an appropriate tech stack
+        2. LLM designs architecture → components, pages, data models, APIs
+        3. LLM plans build order → phased implementation order
+        4. Merges with template scaffold files
     """
 
     def __init__(self, llm: LLMClient | None = None) -> None:
@@ -54,16 +54,16 @@ class BlueprintGenerator:
     async def generate(
         self, request: str, context: str = ""
     ) -> ProjectBlueprint:
-        """Từ mô tả requirements → ProjectBlueprint hoàn chỉnh.
+        """Generate a complete ProjectBlueprint from user requirements.
 
         Args:
-            request: Mô tả yêu cầu project (ví dụ: "Tạo website dạy
-                tiếng Anh AI với quiz, flashcard, và chatbot").
-            context: Thông tin bổ sung (tech preferences, constraints).
+            request: Project requirements (e.g., "Build an AI English learning
+                website with quizzes, flashcards, and an interactive tutor").
+            context: Additional context (tech preferences, constraints).
 
         Returns:
-            ProjectBlueprint chứa toàn bộ thông tin cần thiết để scaffold,
-            implement, test, và iterate trên project.
+            ProjectBlueprint containing everything needed to scaffold,
+            implement, test, and iterate on the project.
         """
         logger.info(
             "blueprint_generate_start",
@@ -118,15 +118,15 @@ class BlueprintGenerator:
     async def refine(
         self, blueprint: ProjectBlueprint, feedback: str
     ) -> ProjectBlueprint:
-        """Tinh chỉnh blueprint dựa trên feedback từ user hoặc QA.
+        """Refine an existing blueprint based on user or QA feedback.
 
         Args:
-            blueprint: Blueprint hiện tại cần refine.
-            feedback: Mô tả thay đổi (ví dụ: "Thêm dark mode toggle",
-                "Đổi database sang PostgreSQL").
+            blueprint: Existing blueprint to refine.
+            feedback: Requested changes (e.g., "Add dark mode toggle",
+                "Switch database to PostgreSQL").
 
         Returns:
-            ProjectBlueprint đã được cập nhật.
+            Updated ProjectBlueprint.
         """
         logger.info(
             "blueprint_refine_start",
@@ -171,7 +171,7 @@ class BlueprintGenerator:
     async def _analyze_tech_stack(
         self, request: str, context: str
     ) -> dict[str, Any]:
-        """LLM phân tích → chọn tech stack phù hợp nhất.
+        """Analyze requirements with LLM to select the best tech stack.
 
         Returns:
             Dict with keys: tech_stack, reasoning, template_match,
@@ -217,7 +217,7 @@ class BlueprintGenerator:
         tech: dict[str, Any],
         context: str,
     ) -> dict[str, Any]:
-        """LLM thiết kế architecture: components, pages, models, API.
+        """Design system architecture via LLM: components, pages, models, APIs.
 
         Returns:
             Dict with keys: components, pages, data_models,
@@ -274,7 +274,7 @@ class BlueprintGenerator:
     async def _create_implementation_plan(
         self, request: str, arch: dict[str, Any]
     ) -> dict[str, Any]:
-        """LLM lên thứ tự implement và success criteria.
+        """Plan implementation order and measurable success criteria via LLM.
 
         Returns:
             Dict with keys: implementation_order, success_criteria,
@@ -339,9 +339,9 @@ class BlueprintGenerator:
         arch: dict[str, Any],
         plan: dict[str, Any],
     ) -> ProjectBlueprint:
-        """Ghép tất cả thành ProjectBlueprint dataclass.
+        """Assemble all sections into a ProjectBlueprint dataclass.
 
-        Merges LLM output với template scaffold files nếu có match.
+        Merges LLM output with matching template scaffold files when available.
         """
         project_name = tech.get("project_name", "my-project")
         project_desc = tech.get(

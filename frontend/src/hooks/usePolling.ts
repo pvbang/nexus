@@ -40,7 +40,9 @@ export function usePolling<T>({
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Keep fetcher ref up to date to avoid stale closures
-  fetcherRef.current = fetcher
+  useEffect(() => {
+    fetcherRef.current = fetcher
+  }, [fetcher])
 
   const inflightRef = useRef(false)
 

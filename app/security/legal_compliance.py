@@ -4,11 +4,11 @@ Nexus - Legal Compliance Framework.
 Implements legal compliance gates for intelligence operations
 following Vietnamese legal framework:
 
-- Bộ luật Tố tụng Hình sự 2015 (Criminal Procedure Code)
-- Luật An ninh Mạng 2018 (Cybersecurity Law)
-- Luật Phòng, chống rửa tiền 2022 (Anti-Money Laundering Law)
-- Luật Bảo vệ Bí mật Nhà nước 2018 (State Secrets Protection Law)
-- Luật Công nghệ Thông tin 2006 (IT Law)
+- Criminal Procedure & Warrant Governance
+- Cybersecurity Law & Incident Response
+- Anti-Money Laundering Compliance
+- Classified Information Protection Policy
+- Information Technology Regulations
 
 Ensures operations have proper legal authority before execution.
 """
@@ -27,40 +27,40 @@ logger = structlog.get_logger(__name__)
 
 class LegalBasis(str, Enum):
     """Legal basis for intelligence/security operations."""
-    # Bộ luật Tố tụng Hình sự 2015
-    CRIMINAL_INVESTIGATION = "criminal_investigation"  # Điều 34-36: Cơ quan điều tra
-    SEARCH_WARRANT = "search_warrant"                  # Điều 192: Khám xét
-    SEIZURE_ORDER = "seizure_order"                    # Điều 196: Thu giữ
-    SURVEILLANCE_ORDER = "surveillance_order"          # Điều 223: Biện pháp điều tra đặc biệt
-    WIRETAP_ORDER = "wiretap_order"                    # Điều 224: Nghe điện thoại bí mật
-    DATA_INTERCEPTION = "data_interception"            # Điều 225: Thu thập dữ liệu điện tử
+    # Criminal Procedure Authorization
+    CRIMINAL_INVESTIGATION = "criminal_investigation"  # Authorized investigative body
+    SEARCH_WARRANT = "search_warrant"                  # Judicial search warrant
+    SEIZURE_ORDER = "seizure_order"                    # Seizure order
+    SURVEILLANCE_ORDER = "surveillance_order"          # Special investigative measure
+    WIRETAP_ORDER = "wiretap_order"                    # Lawful interception warrant
+    DATA_INTERCEPTION = "data_interception"            # Electronic data collection warrant
 
-    # Luật An ninh Mạng 2018
-    CYBER_SECURITY_RESPONSE = "cyber_security_response"  # Điều 10: Phòng ngừa
-    CYBER_EMERGENCY = "cyber_emergency"                  # Điều 21: Ứng phó sự cố
-    CYBER_INVESTIGATION = "cyber_investigation"          # Điều 26: Điều tra tội phạm mạng
+    # Cybersecurity Governance
+    CYBER_SECURITY_RESPONSE = "cyber_security_response"  # Preventive defense
+    CYBER_EMERGENCY = "cyber_emergency"                  # Emergency incident response
+    CYBER_INVESTIGATION = "cyber_investigation"          # Cybercrime investigation
 
-    # Luật Phòng, chống rửa tiền 2022
-    AML_INVESTIGATION = "aml_investigation"            # Điều 34: Điều tra rửa tiền
-    STR_ANALYSIS = "str_analysis"                      # Điều 25: Phân tích STR
-    ASSET_FREEZE = "asset_freeze"                      # Điều 37: Phong tỏa tài sản
+    # Anti-Money Laundering Governance
+    AML_INVESTIGATION = "aml_investigation"            # AML investigation
+    STR_ANALYSIS = "str_analysis"                      # Suspicious Transaction Report analysis
+    ASSET_FREEZE = "asset_freeze"                      # Temporary asset freeze
 
     # Administrative
-    SECURITY_ASSESSMENT = "security_assessment"         # Đánh giá bảo mật (authorized)
-    PENETRATION_TEST = "penetration_test"              # Kiểm thử xâm nhập (authorized)
-    TRAINING_EXERCISE = "training_exercise"            # Diễn tập, huấn luyện
-    OPEN_SOURCE = "open_source"                        # Thu thập nguồn mở (không cần lệnh)
+    SECURITY_ASSESSMENT = "security_assessment"         # Authorized security assessment
+    PENETRATION_TEST = "penetration_test"              # Authorized penetration test
+    TRAINING_EXERCISE = "training_exercise"            # Training / tabletop exercise
+    OPEN_SOURCE = "open_source"                        # Open-source intelligence (no warrant required)
 
 
 class ApprovalAuthority(str, Enum):
     """Authority levels for approval chain."""
-    TEAM_LEAD = "team_lead"                 # Trưởng nhóm
-    DEPARTMENT_HEAD = "department_head"      # Trưởng phòng
-    DEPUTY_DIRECTOR = "deputy_director"      # Phó Giám đốc/Phó Cục trưởng
-    DIRECTOR = "director"                    # Giám đốc/Cục trưởng
-    PROCURATOR = "procurator"               # Viện Kiểm sát (prosecution oversight)
-    COURT = "court"                         # Tòa án (judicial warrant)
-    MINISTER = "minister"                   # Bộ trưởng (ministerial level)
+    TEAM_LEAD = "team_lead"                 # Team lead
+    DEPARTMENT_HEAD = "department_head"      # Department head
+    DEPUTY_DIRECTOR = "deputy_director"      # Deputy director
+    DIRECTOR = "director"                    # Director
+    PROCURATOR = "procurator"               # Prosecutor / oversight counsel
+    COURT = "court"                         # Judicial authority / court warrant
+    MINISTER = "minister"                   # Executive / ministerial level
 
 
 # Required approval level per operation type
@@ -70,21 +70,21 @@ APPROVAL_REQUIREMENTS: Dict[str, Dict[str, Any]] = {
         "min_authority": ApprovalAuthority.TEAM_LEAD,
         "requires_warrant": False,
         "requires_procurator": False,
-        "notes": "Thu thập nguồn mở không yêu cầu lệnh tòa",
+        "notes": "Open-source collection does not require a judicial warrant",
     },
     "security_assessment": {
         "legal_basis": [LegalBasis.SECURITY_ASSESSMENT, LegalBasis.PENETRATION_TEST],
         "min_authority": ApprovalAuthority.DEPARTMENT_HEAD,
         "requires_warrant": False,
         "requires_procurator": False,
-        "notes": "Yêu cầu văn bản ủy quyền từ chủ sở hữu hệ thống",
+        "notes": "Requires written authorization from the system owner",
     },
     "network_surveillance": {
         "legal_basis": [LegalBasis.SURVEILLANCE_ORDER, LegalBasis.CYBER_INVESTIGATION],
         "min_authority": ApprovalAuthority.DEPUTY_DIRECTOR,
         "requires_warrant": True,
         "requires_procurator": True,
-        "notes": "Điều 223 BLTTHS: Cần phê chuẩn của Viện Kiểm sát",
+        "notes": "Special investigative measure requiring prosecutorial oversight approval",
         "max_duration_days": 60,
         "renewal_authority": ApprovalAuthority.DIRECTOR,
     },
@@ -93,7 +93,7 @@ APPROVAL_REQUIREMENTS: Dict[str, Dict[str, Any]] = {
         "min_authority": ApprovalAuthority.DIRECTOR,
         "requires_warrant": True,
         "requires_procurator": True,
-        "notes": "Điều 224-225 BLTTHS: Biện pháp điều tra đặc biệt, cần Viện trưởng VKS phê chuẩn",
+        "notes": "Lawful interception requires senior prosecutorial/judicial approval",
         "max_duration_days": 60,
         "renewal_authority": ApprovalAuthority.DIRECTOR,
     },
@@ -102,14 +102,14 @@ APPROVAL_REQUIREMENTS: Dict[str, Dict[str, Any]] = {
         "min_authority": ApprovalAuthority.DEPARTMENT_HEAD,
         "requires_warrant": False,
         "requires_procurator": False,
-        "notes": "Luật PCRT 2022: AMLD có quyền yêu cầu thông tin từ tổ chức tài chính",
+        "notes": "AML compliance: authorized financial intelligence units may request institutional records",
     },
     "asset_freeze": {
         "legal_basis": [LegalBasis.ASSET_FREEZE],
         "min_authority": ApprovalAuthority.DIRECTOR,
         "requires_warrant": True,
         "requires_procurator": True,
-        "notes": "Điều 37 Luật PCRT: Phong tỏa tạm thời, tối đa 3 ngày làm việc",
+        "notes": "Temporary asset freeze limited to 3 business days pending formal order",
         "max_duration_days": 3,
     },
     "search_and_seizure": {
@@ -117,14 +117,14 @@ APPROVAL_REQUIREMENTS: Dict[str, Dict[str, Any]] = {
         "min_authority": ApprovalAuthority.COURT,
         "requires_warrant": True,
         "requires_procurator": True,
-        "notes": "Điều 192-196 BLTTHS: Lệnh khám xét từ Cơ quan điều tra, phê chuẩn VKS",
+        "notes": "Search/seizure warrant issued by investigative authority with oversight approval",
     },
     "cyber_emergency_response": {
         "legal_basis": [LegalBasis.CYBER_EMERGENCY, LegalBasis.CYBER_SECURITY_RESPONSE],
         "min_authority": ApprovalAuthority.DEPARTMENT_HEAD,
         "requires_warrant": False,
         "requires_procurator": False,
-        "notes": "Điều 21 Luật ANMN: Ứng phó khẩn cấp không cần lệnh trước, báo cáo sau",
+        "notes": "Emergency cybersecurity response may proceed immediately with post-incident reporting",
         "report_within_hours": 24,
     },
 }
@@ -198,7 +198,7 @@ class LegalComplianceEngine:
 
         max_days = requirements.get("max_duration_days")
         if max_days:
-            auth.constraints.append(f"Thời hạn tối đa: {max_days} ngày")
+            auth.constraints.append(f"Maximum duration: {max_days} days")
 
         self._authorizations[auth.operation_id] = auth
         self._log("authorization_created", auth.operation_id, operation_type)
@@ -245,9 +245,9 @@ class LegalComplianceEngine:
                 a.authority for a in auth.approvals if a.status == "approved"
             ]
             if not approved_levels:
-                issues.append(f"Chưa có phê duyệt (yêu cầu: {min_authority.value})")
+                issues.append(f"Missing approval (required: {min_authority.value})")
             elif max(approved_levels, key=lambda x: list(ApprovalAuthority).index(x)) < min_authority:
-                issues.append(f"Cấp phê duyệt chưa đủ (yêu cầu: {min_authority.value})")
+                issues.append(f"Insufficient approval authority (required: {min_authority.value})")
 
         # Check warrant requirement
         if requirements.get("requires_warrant"):
@@ -257,7 +257,7 @@ class LegalComplianceEngine:
                 and a.status == "approved"
             ]
             if not warrant_approvals:
-                issues.append("Chưa có lệnh/quyết định từ cơ quan có thẩm quyền")
+                issues.append("Missing formal warrant/order from authorized authority")
 
         # Check procurator oversight
         if requirements.get("requires_procurator"):
@@ -267,14 +267,14 @@ class LegalComplianceEngine:
                 and a.status == "approved"
             ]
             if not procurator_approvals:
-                issues.append("Chưa có phê chuẩn của Viện Kiểm sát")
+                issues.append("Missing prosecutorial/oversight approval")
 
         # Check expiration
         if auth.end_date:
             try:
                 end = datetime.fromisoformat(auth.end_date)
                 if end < datetime.now(timezone.utc):
-                    issues.append("Ủy quyền đã hết hạn")
+                    issues.append("Authorization has expired")
             except ValueError:
                 pass
 
@@ -312,25 +312,25 @@ class LegalComplianceEngine:
         if not requirements:
             return {
                 "permitted": True,
-                "guidance": "Loại hoạt động không có yêu cầu pháp lý đặc biệt",
+                "guidance": "No special statutory authorization required for this activity type",
                 "recommendations": ["Document all actions for audit trail"],
             }
 
         guidance_parts: List[str] = []
-        guidance_parts.append(f"Cơ sở pháp lý: {', '.join(lb.value for lb in requirements.get('legal_basis', []))}")
-        guidance_parts.append(f"Cấp phê duyệt tối thiểu: {requirements['min_authority'].value}")
+        guidance_parts.append(f"Legal basis: {', '.join(lb.value for lb in requirements.get('legal_basis', []))}")
+        guidance_parts.append(f"Minimum approval authority: {requirements['min_authority'].value}")
 
         if requirements.get("requires_warrant"):
-            guidance_parts.append("⚠️ YÊU CẦU LỆNH/QUYẾT ĐỊNH từ cơ quan có thẩm quyền")
+            guidance_parts.append("⚠️ REQUIRES FORMAL WARRANT/ORDER from authorized authority")
         if requirements.get("requires_procurator"):
-            guidance_parts.append("⚠️ YÊU CẦU PHÊ CHUẨN của Viện Kiểm sát")
+            guidance_parts.append("⚠️ REQUIRES OVERSIGHT / PROSECUTORIAL APPROVAL")
 
         max_days = requirements.get("max_duration_days")
         if max_days:
-            guidance_parts.append(f"Thời hạn tối đa: {max_days} ngày")
+            guidance_parts.append(f"Maximum duration: {max_days} days")
 
         if requirements.get("notes"):
-            guidance_parts.append(f"Lưu ý: {requirements['notes']}")
+            guidance_parts.append(f"Note: {requirements['notes']}")
 
         return {
             "permitted": not requirements.get("requires_warrant", False),

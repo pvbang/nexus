@@ -1,6 +1,6 @@
 ---
 name: biomass-gasifier-sizing
-description: Quantitative sizing of a downdraft biomass gasifier for small-scale power (rice husk / wood chips, ~5-50 kWe). Use for reactor throat/hearth diameters, hearth & throat load, air/fuel & equivalence ratio (ER), syngas LHV, cold-gas efficiency (CGE), fuel-rate ↔ electric-power chain, and sanity ranges. Triggers on "gasifier design", "khí hóa trấu/sinh khối", "throat diameter", "hearth load", "syngas LHV/ER/CGE", "biomass to electricity sizing".
+description: Quantitative sizing of a downdraft biomass gasifier for small-scale power (rice husk / wood chips, ~5-50 kWe). Use for reactor throat/hearth diameters, hearth & throat load, air/fuel & equivalence ratio (ER), syngas LHV, cold-gas efficiency (CGE), fuel-rate ↔ electric-power chain, and sanity ranges. Triggers on "gasifier design", "rice husk / biomass gasification", "throat diameter", "hearth load", "syngas LHV/ER/CGE", "biomass to electricity sizing".
 license: MIT
 ---
 

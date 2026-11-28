@@ -596,7 +596,7 @@ function GenericToolCallCard({ execution }: ToolCallCardProps) {
                   type="button"
                   onClick={() => setShowFullscreen(true)}
                   className="ml-auto p-1 rounded hover:bg-gray-100 dark:hover:bg-[#22223a] transition-colors text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-                  title="Xem đầy đủ"
+                  title="View full output"
                 >
                   <Maximize2 className="h-3 w-3" />
                 </button>

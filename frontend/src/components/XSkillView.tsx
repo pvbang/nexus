@@ -157,7 +157,7 @@ export function XSkillView() {
 
   const handleDeleteSkill = useCallback(async (e: React.MouseEvent, skillId: string) => {
     e.stopPropagation()
-    if (!confirm('Xóa skill này? Hành động không thể hoàn tác.')) return
+    if (!confirm('Delete this skill? This action cannot be undone.')) return
     setDeletingId(skillId)
     try {
       await apiDelete(`/xskill/skills/${skillId}`)
@@ -169,7 +169,7 @@ export function XSkillView() {
 
   const handleDeleteExperience = useCallback(async (e: React.MouseEvent, expId: string) => {
     e.stopPropagation()
-    if (!confirm('Xóa experience này? Hành động không thể hoàn tác.')) return
+    if (!confirm('Delete this experience? This action cannot be undone.')) return
     setDeletingId(expId)
     try {
       await apiDelete(`/xskill/experiences/${expId}`)
@@ -246,7 +246,7 @@ export function XSkillView() {
                 XSkill — Continual Learning
               </h2>
               <p className="text-sm text-text-muted dark:text-[#6b6b85] mt-0.5">
-                Hệ thống tự học: Skills + Experiences từ mỗi task
+                Continual learning system: Skills + Experiences extracted from every task
               </p>
             </div>
 
@@ -361,15 +361,15 @@ export function XSkillView() {
               {filteredSkills.length === 0 && (
                 <EmptyState
                   icon="📚"
-                  title={searchQuery ? 'Không tìm thấy skill nào' : 'Chưa có skill nào được học'}
+                  title={searchQuery ? 'No matching skills found' : 'No skills learned yet'}
                   description={
                     searchQuery
-                      ? `Không có kết quả cho "${searchQuery}". Thử từ khóa khác.`
-                      : 'Skills tự động được tạo sau mỗi task hoàn thành'
+                      ? `No results for "${searchQuery}". Try a different keyword.`
+                      : 'Skills are automatically synthesized after completed tasks'
                   }
                   action={
                     searchQuery
-                      ? { label: 'Xóa bộ lọc', onClick: () => setSearchQuery('') }
+                      ? { label: 'Clear filter', onClick: () => setSearchQuery('') }
                       : undefined
                   }
                 />
@@ -411,7 +411,7 @@ export function XSkillView() {
                             'dark:hover:text-red-400 dark:hover:bg-red-900/20 transition-colors',
                             'disabled:opacity-50 disabled:pointer-events-none',
                           )}
-                          title="Xóa skill"
+                          title="Delete skill"
                         >
                           <Trash2 className={cn('w-4 h-4', deletingId === skill.id && 'animate-pulse')} />
                         </button>
@@ -531,15 +531,15 @@ export function XSkillView() {
               {filteredExperiences.length === 0 && (
                 <EmptyState
                   icon="💡"
-                  title={searchQuery ? 'Không tìm thấy experience nào' : 'Chưa có experience nào'}
+                  title={searchQuery ? 'No matching experiences found' : 'No experiences recorded yet'}
                   description={
                     searchQuery
-                      ? `Không có kết quả cho "${searchQuery}". Thử từ khóa khác.`
-                      : 'Experiences tự động rút ra từ mỗi task'
+                      ? `No results for "${searchQuery}". Try a different keyword.`
+                      : 'Experiences are automatically extracted from completed tasks'
                   }
                   action={
                     searchQuery
-                      ? { label: 'Xóa bộ lọc', onClick: () => setSearchQuery('') }
+                      ? { label: 'Clear filter', onClick: () => setSearchQuery('') }
                       : undefined
                   }
                 />
@@ -575,7 +575,7 @@ export function XSkillView() {
                               'dark:hover:text-red-400 dark:hover:bg-red-900/20 transition-colors',
                               'disabled:opacity-50 disabled:pointer-events-none ml-auto',
                             )}
-                            title="Xóa experience"
+                            title="Delete experience"
                           >
                             <Trash2 className={cn('w-3.5 h-3.5', deletingId === exp.id && 'animate-pulse')} />
                           </button>

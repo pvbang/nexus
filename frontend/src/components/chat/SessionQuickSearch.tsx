@@ -444,12 +444,14 @@ export function SessionQuickSearch() {
   // ── Debounced API search ──
   useEffect(() => {
     if (!query.trim()) {
-      setSearchResults([])
-      setIsSearching(false)
-      return
+      const clearId = requestAnimationFrame(() => {
+        setSearchResults([])
+        setIsSearching(false)
+      })
+      return () => cancelAnimationFrame(clearId)
     }
 
-    setIsSearching(true)
+    const startId = requestAnimationFrame(() => setIsSearching(true))
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current)
@@ -468,6 +470,7 @@ export function SessionQuickSearch() {
     }, DEBOUNCE_MS)
 
     return () => {
+      cancelAnimationFrame(startId)
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current)
       }
@@ -543,7 +546,8 @@ export function SessionQuickSearch() {
 
   // ── Reset selection when items change ──
   useEffect(() => {
-    setSelectedIndex(0)
+    const id = requestAnimationFrame(() => setSelectedIndex(0))
+    return () => cancelAnimationFrame(id)
   }, [query, searchResults])
 
   // ── Click backdrop to close ──
@@ -554,11 +558,11 @@ export function SessionQuickSearch() {
   }, [closeOverlay])
 
   // ── Detect desktop for preview panel ──
-  const [isDesktop, setIsDesktop] = useState(false)
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false,
+  )
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)')
-    setIsDesktop(mq.matches)
-
     const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches)
     mq.addEventListener('change', handler)
     return () => mq.removeEventListener('change', handler)

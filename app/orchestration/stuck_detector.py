@@ -177,7 +177,7 @@ def detect_stuck(recent: list[dict]) -> str:
             not_found_count = 0
             for r in recent[-6:]:
                 output = (r.get("output", "") or r.get("result", "") or "").lower()
-                _nf = ("not found", "empty", "không tồn tại", "chưa tồn tại")
+                _nf = ("not found", "empty", "does not exist")
                 if any(kw in output for kw in _nf):
                     not_found_count += 1
             if not_found_count >= 3:

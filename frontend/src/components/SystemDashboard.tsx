@@ -81,7 +81,7 @@ export function SystemDashboard() {
             System Dashboard
           </h2>
           <p className="text-text-secondary dark:text-gray-400 mt-1">
-            Tổng quan hệ thống Nexus — real-time monitoring & health checks
+            Nexus system overview — real-time monitoring & health checks
           </p>
         </div>
 

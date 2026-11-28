@@ -186,13 +186,13 @@ class LongMessageProcessor:
 
         # Combine summaries into final condensed message
         combined = "\n\n---\n\n".join(
-            f"[Phần {i + 1}/{len(summaries)}]\n{s}" for i, s in enumerate(summaries)
+            f"[Part {i + 1}/{len(summaries)}]\n{s}" for i, s in enumerate(summaries)
         )
 
         # Create final processed message with context
         processed = (
-            f"[Văn bản gốc: {len(original_message):,} ký tự, được chia thành {len(chunks)} phần]\n\n"
-            f"Nội dung đầy đủ đã được đọc và tóm tắt từng phần:\n\n{combined}"
+            f"[Original text: {len(original_message):,} chars, split into {len(chunks)} parts]\n\n"
+            f"Full content has been read and summarized part by part:\n\n{combined}"
         )
 
         return processed
@@ -208,13 +208,13 @@ class LongMessageProcessor:
                 await progress_callback("reading", i + 1, len(chunks))
 
             # Ask LLM to read this chunk and update understanding
-            prompt = f"Bạn đang đọc một văn bản dài, phần {i + 1}/{len(chunks)}.\n\n"
+            prompt = f"You are reading a long document, part {i + 1}/{len(chunks)}.\n\n"
             if accumulated_understanding:
-                prompt += f"Hiểu biết tích lũy từ các phần trước:\n{accumulated_understanding}\n\n"
+                prompt += f"Accumulated understanding from previous parts:\n{accumulated_understanding}\n\n"
             prompt += (
-                f"Nội dung phần này:\n{chunk}\n\n"
-                f"Hãy cập nhật và tóm tắt hiểu biết của bạn về toàn bộ văn bản "
-                f"(bao gồm cả phần trước và phần hiện tại). Giữ lại tất cả thông tin quan trọng."
+                f"Current section content:\n{chunk}\n\n"
+                f"Update and summarize your understanding of the entire document "
+                f"(combining previous parts and this part). Preserve all key details."
             )
 
             response = await self.llm_client.chat(
@@ -230,8 +230,8 @@ class LongMessageProcessor:
             await progress_callback("finalizing", len(chunks), len(chunks))
 
         processed = (
-            f"[Văn bản gốc: {len(original_message):,} ký tự, đã đọc tuần tự {len(chunks)} phần]\n\n"
-            f"Nội dung đầy đủ đã được đọc và hiểu:\n\n{accumulated_understanding}"
+            f"[Original text: {len(original_message):,} chars, sequentially processed across {len(chunks)} parts]\n\n"
+            f"Full content has been read and synthesized:\n\n{accumulated_understanding}"
         )
 
         return processed
@@ -239,10 +239,10 @@ class LongMessageProcessor:
     async def _summarize_chunk(self, chunk: str, index: int, total: int) -> str:
         """Summarize a single chunk using LLM."""
         prompt = (
-            f"Tóm tắt nội dung sau đây (phần {index + 1}/{total} của một văn bản dài). "
-            f"Giữ lại TẤT CẢ thông tin quan trọng, số liệu, tên riêng, và chi tiết cụ thể. "
-            f"Không bỏ sót ý chính nào.\n\n"
-            f"Nội dung:\n{chunk}"
+            f"Summarize the following content (part {index + 1}/{total} of a long document). "
+            f"Preserve ALL critical facts, figures, named entities, and concrete details. "
+            f"Do not omit any core points.\n\n"
+            f"Content:\n{chunk}"
         )
 
         response = await self.llm_client.chat(

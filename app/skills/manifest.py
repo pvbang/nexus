@@ -35,7 +35,7 @@ class SkillManifestError(ValueError):
 @dataclass
 class SkillManifest:
     """
-    Skill manifest — mô tả 1 skill trong Skills Hub.
+    Skill manifest — describes a single skill package in the Skills Hub.
 
     Compatible with SKILL.md YAML frontmatter format:
     ---

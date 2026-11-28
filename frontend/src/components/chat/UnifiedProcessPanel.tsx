@@ -102,18 +102,21 @@ export function UnifiedProcessPanel({ sessionId }: UnifiedProcessPanelProps) {
     }
   }, [executionEvents.length, processDebateEvent])
 
+  // -- Active tab -------------------------------------------------
+  const [activeTab, setActiveTab] = useState<PanelTabId>('log')
+
   // Auto-switch to debate tab when debate starts
   // DEBATE-FIX: Switch whenever debate becomes active (not only on first message)
   const prevDebateActive = useRef(false)
   useEffect(() => {
     if (isDebateActive && !prevDebateActive.current) {
-      setActiveTab('debate')
+      prevDebateActive.current = isDebateActive
+      const id = requestAnimationFrame(() => setActiveTab('debate'))
+      return () => cancelAnimationFrame(id)
     }
     prevDebateActive.current = isDebateActive
+    return undefined
   }, [isDebateActive])
-
-  // -- Active tab -------------------------------------------------
-  const [activeTab, setActiveTab] = useState<PanelTabId>('log')
 
   // -- File refresh signal (SSE-driven) ---------------------------
   const [fileRefreshSignal, setFileRefreshSignal] = useState(0)
@@ -127,8 +130,11 @@ export function UnifiedProcessPanel({ sessionId }: UnifiedProcessPanelProps) {
   // switch to Files tab and pass the file path down
   useEffect(() => {
     if (requestedFile && requestTimestamp > 0) {
-      setActiveTab('files')
-      setOpenFilePath(requestedFile)
+      const targetFile = requestedFile
+      const id = requestAnimationFrame(() => {
+        setActiveTab('files')
+        setOpenFilePath(targetFile)
+      })
       // Also ensure right panel is visible
       const rightCollapsed = usePreferenceStore.getState().rightPanelCollapsed
       if (rightCollapsed) {
@@ -136,7 +142,9 @@ export function UnifiedProcessPanel({ sessionId }: UnifiedProcessPanelProps) {
       }
       // Clear the request after handling
       useArtifactPreviewStore.getState().clearRequest()
+      return () => cancelAnimationFrame(id)
     }
+    return undefined
   }, [requestedFile, requestTimestamp])
 
   // Auto-switch logic — use primitive deps only to avoid loops
@@ -146,11 +154,11 @@ export function UnifiedProcessPanel({ sessionId }: UnifiedProcessPanelProps) {
     if (prevStageRef.current === processStage) return
     prevStageRef.current = processStage
 
-    if (hasActiveProcess) {
-      setActiveTab('log')
-    } else if (executionEventCount > 0 && processStage === 'completed') {
-      setActiveTab('log')
+    if (hasActiveProcess || (executionEventCount > 0 && processStage === 'completed')) {
+      const id = requestAnimationFrame(() => setActiveTab('log'))
+      return () => cancelAnimationFrame(id)
     }
+    return undefined
   }, [hasActiveProcess, processStage, executionEventCount])
 
   // -- Detect file-related tool completions for SSE-driven refresh --
@@ -181,8 +189,10 @@ export function UnifiedProcessPanel({ sessionId }: UnifiedProcessPanelProps) {
   useEffect(() => {
     if (latestFileToolEventId && latestFileToolEventId !== prevFileToolRef.current) {
       prevFileToolRef.current = latestFileToolEventId
-      setFileRefreshSignal((s) => s + 1)
+      const id = requestAnimationFrame(() => setFileRefreshSignal((s) => s + 1))
+      return () => cancelAnimationFrame(id)
     }
+    return undefined
   }, [latestFileToolEventId])
 
   // Build tabs with dynamic counts — memoize to avoid new array each render

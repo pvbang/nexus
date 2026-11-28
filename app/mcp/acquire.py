@@ -1,7 +1,7 @@
 """Self-acquire MCP capability when an agent needs a tool it doesn't have.
 
-Closes the loop the operator asked for (audit #1): "thiếu tool → tìm MCP →
-kết nối → dùng". Composes the phase-2 catalog (find the right server for a need)
+Closes the dynamic tool acquisition loop: "missing tool → discover MCP →
+connect → execute". Composes the phase-2 catalog (find the right server for a need)
 with the phase-1 plumbing (connect + bridge tools into the registry).
 
 The matching half lives in ``mcp_catalog`` (pure, tested). This module is the

@@ -38,23 +38,19 @@ import { ProgressBar } from '../ui/ProgressBar'
 // ── Duration timer hook ───────────────────────────────────────
 
 function useDurationTimer(startTime: number | null, isRunning: boolean) {
-  const [elapsed, setElapsed] = useState(0)
+  const [elapsed, setElapsed] = useState(() => (startTime ? Math.max(0, Date.now() - startTime) : 0))
 
   useEffect(() => {
     if (!startTime || !isRunning) {
-      if (startTime && !isRunning) {
-        setElapsed(Date.now() - startTime)
-      }
       return
     }
-    setElapsed(Date.now() - startTime)
     const interval = setInterval(() => {
-      setElapsed(Date.now() - startTime)
+      setElapsed(Math.max(0, Date.now() - startTime))
     }, 1000)
     return () => clearInterval(interval)
   }, [startTime, isRunning])
 
-  return elapsed
+  return startTime ? elapsed : 0
 }
 
 function formatDuration(ms: number): string {

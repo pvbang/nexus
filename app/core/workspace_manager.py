@@ -342,7 +342,7 @@ class WorkspaceManager:
 
     async def get_all_task_files(self, task_id: str) -> list[str]:
         """
-        Return danh sách tất cả files thuộc task (relative paths).
+        Return a list of all files belonging to the task (relative paths).
 
         Scans the task workspace directory recursively, excluding
         hidden files, __pycache__, node_modules, .git, .venv.

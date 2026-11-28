@@ -1,6 +1,9 @@
 # ============================================
-# MekongAI Nexus - Root .gitignore
+# Nexus - Root .gitignore
 # ============================================
+
+# --- Playwright / MCP debug snapshots ---
+.playwright-mcp/
 
 # --- Python ---
 __pycache__/

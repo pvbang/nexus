@@ -3,29 +3,25 @@
 // Feature #10: Registers demo plugins to prove the system works
 // ============================================================
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { usePluginRegistry } from './registry'
 import type { PluginManifest } from './types'
 
 // ── Demo: System Info Page Component ──────────────────────────
 
 function SystemInfoPage() {
-  const [info, setInfo] = useState<Record<string, string>>({})
-
-  useEffect(() => {
-    setInfo({
-      'User Agent': navigator.userAgent,
-      Language: navigator.language,
-      Platform: navigator.platform,
-      'Screen': `${screen.width}×${screen.height}`,
-      'Window': `${window.innerWidth}×${window.innerHeight}`,
-      'Color Depth': `${screen.colorDepth}-bit`,
-      'Device Pixel Ratio': String(window.devicePixelRatio),
-      'Online': String(navigator.onLine),
-      Timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      'Current Time': new Date().toISOString(),
-    })
-  }, [])
+  const [info] = useState<Record<string, string>>(() => ({
+    'User Agent': navigator.userAgent,
+    Language: navigator.language,
+    Platform: navigator.platform,
+    'Screen': `${screen.width}×${screen.height}`,
+    'Window': `${window.innerWidth}×${window.innerHeight}`,
+    'Color Depth': `${screen.colorDepth}-bit`,
+    'Device Pixel Ratio': String(window.devicePixelRatio),
+    'Online': String(navigator.onLine),
+    Timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    'Current Time': new Date().toISOString(),
+  }))
 
   return (
     <div className="h-full overflow-y-auto">

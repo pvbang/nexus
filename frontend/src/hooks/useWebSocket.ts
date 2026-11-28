@@ -2,8 +2,8 @@
 // Nexus - WebSocket connection manager hook
 // Auto-reconnect with exponential backoff, heartbeat detection,
 // and tab-visibility awareness
-// Batch 7: Bridge task_update events â†’ notificationCenterStore
-// F5-Recovery: Route execution events â†’ processStore + executionStore
+// Batch 7: Bridge task_update events → notificationCenterStore
+// F5-Recovery: Route execution events → processStore + executionStore
 // ============================================================
 
 import { useEffect, useRef, useCallback } from 'react'
@@ -30,7 +30,7 @@ export interface UseWebSocketOptions {
   enabled?: boolean
   /** Maximum number of reconnect attempts (default: 10) */
   reconnectAttempts?: number
-  /** Base reconnect delay in ms â€” doubles each retry (default: 3000) */
+  /** Base reconnect delay in ms — doubles each retry (default: 3000) */
   reconnectDelay?: number
   /** Disconnect and reconnect if no heartbeat within this ms (default: 45000) */
   heartbeatTimeout?: number
@@ -70,11 +70,11 @@ const MAX_RECONNECT_DELAY = 30_000
 function buildEventMessage(type: string, data: Record<string, unknown>): string {
   switch (type) {
     case 'agent_status':
-      return `Agent "${data.name ?? data.agent_id}" â†’ ${data.status}`
+      return `Agent "${data.name ?? data.agent_id}" → ${data.status}`
     case 'task_update':
-      return `Task "${data.title ?? data.task_id}" â†’ ${data.status}`
+      return `Task "${data.title ?? data.task_id}" → ${data.status}`
     case 'swarm_event':
-      return `Swarm "${data.name ?? data.swarm_id}" â†’ ${data.status}`
+      return `Swarm "${data.name ?? data.swarm_id}" → ${data.status}`
     case 'system_metric':
       return `System: CPU ${data.cpu}%, Memory ${data.memory}%`
     case 'heartbeat':
@@ -82,9 +82,9 @@ function buildEventMessage(type: string, data: Record<string, unknown>): string 
     case 'agent_thinking':
       return `${data.agent_name ?? 'Agent'} thinking`
     case 'tool_start':
-      return `${data.agent_name ?? 'Agent'} â†’ ${data.tool}`
+      return `${data.agent_name ?? 'Agent'} → ${data.tool}`
     case 'tool_done':
-      return `${data.agent_name ?? 'Agent'} â† ${data.tool}`
+      return `${data.agent_name ?? 'Agent'} ← ${data.tool}`
     case 'agent_spawn':
       return `Spawned: ${data.agent_name} (${data.agent_role})`
     default:
@@ -100,7 +100,7 @@ function buildEventMessage(type: string, data: Record<string, unknown>): string 
 export function useWebSocket(options?: UseWebSocketOptions): UseWebSocketReturn {
   const opts = { ...DEFAULT_OPTIONS, ...options }
 
-  // Store actions â€” stable references via getState()
+  // Store actions — stable references via getState()
   const wsRef = useRef<WebSocket | null>(null)
   const attemptRef = useRef(0)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -113,18 +113,21 @@ export function useWebSocket(options?: UseWebSocketOptions): UseWebSocketReturn 
   const connected = useRealtimeStore((s) => s.connected)
   const reconnecting = useRealtimeStore((s) => s.reconnecting)
 
+  const closeSocketRef = useRef<() => void>(() => {})
+  const scheduleReconnectRef = useRef<() => void>(() => {})
+  const connectRef = useRef<() => void>(() => {})
+
   // -----------------------------------------------------------------------
-  // Heartbeat timeout â€” if no heartbeat for `heartbeatTimeout` ms, reconnect
+  // Heartbeat timeout — if no heartbeat for `heartbeatTimeout` ms, reconnect
   // -----------------------------------------------------------------------
   const resetHeartbeatTimer = useCallback(() => {
     if (heartbeatTimerRef.current) clearTimeout(heartbeatTimerRef.current)
     heartbeatTimerRef.current = setTimeout(() => {
       if (!mountedRef.current) return
-      console.warn('[useWebSocket] Heartbeat timeout â€” reconnecting')
-      closeSocket()
-      scheduleReconnect()
+      console.warn('[useWebSocket] Heartbeat timeout — reconnecting')
+      closeSocketRef.current()
+      scheduleReconnectRef.current()
     }, opts.heartbeatTimeout)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opts.heartbeatTimeout])
 
   // -----------------------------------------------------------------------
@@ -255,7 +258,7 @@ export function useWebSocket(options?: UseWebSocketOptions): UseWebSocketReturn 
         break
 
       case 'pong':
-        // Reset heartbeat timeout â€” server responded to our ping
+        // Reset heartbeat timeout — server responded to our ping
         // No store update needed; resetHeartbeatTimer() in onmessage handles it
         break
 
@@ -318,9 +321,8 @@ export function useWebSocket(options?: UseWebSocketOptions): UseWebSocketReturn 
     reconnectTimerRef.current = setTimeout(() => {
       if (!mountedRef.current || manualDisconnectRef.current) return
       attemptRef.current += 1
-      connect()
+      connectRef.current()
     }, delay)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opts.reconnectAttempts, opts.reconnectDelay])
 
   const connect = useCallback(() => {
@@ -370,7 +372,7 @@ export function useWebSocket(options?: UseWebSocketOptions): UseWebSocketReturn 
               }
             }
           } catch {
-            // Best-effort â€” Chat WS handles primary delivery
+            // Best-effort — Chat WS handles primary delivery
           }
         }, 500)
       }
@@ -427,7 +429,7 @@ export function useWebSocket(options?: UseWebSocketOptions): UseWebSocketReturn 
   }, [closeSocket, dispatchEvent, resetHeartbeatTimer, scheduleReconnect])
 
   // -----------------------------------------------------------------------
-  // Visibility change â€” pause/resume
+  // Visibility change — pause/resume
   // -----------------------------------------------------------------------
   useEffect(() => {
     if (!opts.enabled) return
@@ -442,13 +444,13 @@ export function useWebSocket(options?: UseWebSocketOptions): UseWebSocketReturn 
           heartbeatTimerRef.current = null
         }
       } else {
-        // Tab visible â†’ resume heartbeat monitoring
+        // Tab visible → resume heartbeat monitoring
         pausedRef.current = false
         if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-          // WS is still connected â€” just resume heartbeat timer
+          // WS is still connected — just resume heartbeat timer
           resetHeartbeatTimer()
         } else if (!manualDisconnectRef.current) {
-          // WS was closed (server-side or network) â€” reconnect
+          // WS was closed (server-side or network) — reconnect
           attemptRef.current = 0
           connect()
         }
@@ -477,10 +479,15 @@ export function useWebSocket(options?: UseWebSocketOptions): UseWebSocketReturn 
               }
             }
           } catch {
+            // Ignore transient refresh failure; monitor WS remains active
           }
         }, 1000) // Delay 1s to let WS establish first
       }
     }
+
+    closeSocketRef.current = closeSocket
+    scheduleReconnectRef.current = scheduleReconnect
+    connectRef.current = connect
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
@@ -489,7 +496,7 @@ export function useWebSocket(options?: UseWebSocketOptions): UseWebSocketReturn 
   }, [opts.enabled, closeSocket, connect, resetHeartbeatTimer])
 
   // -----------------------------------------------------------------------
-  // Main effect â€” connect on mount, cleanup on unmount
+  // Main effect — connect on mount, cleanup on unmount
   // -----------------------------------------------------------------------
   useEffect(() => {
     mountedRef.current = true

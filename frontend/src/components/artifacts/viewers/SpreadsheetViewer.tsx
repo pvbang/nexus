@@ -49,7 +49,10 @@ export function SpreadsheetViewer({ filePath, taskId }: SpreadsheetViewerProps) 
   }, [filePath, taskId]);
 
   useEffect(() => {
-    load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   if (error) {

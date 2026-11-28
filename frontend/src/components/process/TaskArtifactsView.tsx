@@ -124,25 +124,40 @@ export function TaskArtifactsView({ taskId, isRunning = false, refreshSignal, op
   // Also do a final refresh when isRunning transitions false → catches files created at completion
   const prevRunningRef = useRef(isRunning)
   useEffect(() => {
-    void loadArtifacts()
+    const initialTimer = setTimeout(() => {
+      void loadArtifacts()
+    }, 0)
     if (isRunning) {
+      prevRunningRef.current = isRunning
       // Longer polling interval since SSE-driven refreshSignal is the primary mechanism
       const interval = setInterval(loadArtifacts, 5000)
-      return () => clearInterval(interval)
+      return () => {
+        clearTimeout(initialTimer)
+        clearInterval(interval)
+      }
     } else if (prevRunningRef.current && !isRunning) {
+      prevRunningRef.current = isRunning
       // Task just finished — do one more refresh after a short delay
       // to catch any files written during final synthesis
       const timer = setTimeout(loadArtifacts, 1500)
-      return () => clearTimeout(timer)
+      return () => {
+        clearTimeout(initialTimer)
+        clearTimeout(timer)
+      }
     }
     prevRunningRef.current = isRunning
+    return () => clearTimeout(initialTimer)
   }, [loadArtifacts, isRunning])
 
   // SSE-driven refresh: re-fetch immediately when a file-related tool completes
   useEffect(() => {
     if (refreshSignal && refreshSignal > 0) {
-      void loadArtifacts()
+      const timer = setTimeout(() => {
+        void loadArtifacts()
+      }, 0)
+      return () => clearTimeout(timer)
     }
+    return undefined
   }, [refreshSignal, loadArtifacts])
 
   const viewFile = useCallback(async (path: string) => {
@@ -167,8 +182,12 @@ export function TaskArtifactsView({ taskId, isRunning = false, refreshSignal, op
     // Find matching artifact and open it
     const found = artifacts.find((f) => f.name === openFilePath || f.path === openFilePath)
     if (found) {
-      void viewFile(found.path)
+      const timer = setTimeout(() => {
+        void viewFile(found.path)
+      }, 0)
+      return () => clearTimeout(timer)
     }
+    return undefined
   }, [openFilePath, artifacts, viewFile])
 
   const downloadFile = useCallback((path: string) => {
@@ -188,8 +207,8 @@ export function TaskArtifactsView({ taskId, isRunning = false, refreshSignal, op
     return (
       <EmptyState
         icon="📁"
-        title="Chưa có files nào"
-        description={isRunning ? 'Files sẽ xuất hiện khi agent tạo ra...' : 'Task này chưa tạo file nào'}
+        title="No files yet"
+        description={isRunning ? 'Files will appear here as agents generate them...' : 'This task has not created any files yet'}
       />
     )
   }

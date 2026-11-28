@@ -2,13 +2,13 @@
 Nexus - Experience Critique (LLM-as-Judge).
 
 LLM-based evaluation of task execution quality.
-Lấy cảm hứng từ XSkill experience_critique.py:
-- Đánh giá trajectory theo 5 dimensions (completion, efficiency, tool_usage,
+Inspired by XSkill experience critique:
+- Evaluates trajectories across 5 dimensions (completion, efficiency, tool_usage,
   error_handling, overall)
-- Quyết định trajectory có đủ tốt để extract thành experience không
+- Determines whether a trajectory meets quality thresholds for extraction
 - Generate improvement suggestions
 
-Sử dụng LLMClient.chat_json() cho structured output.
+Uses LLMClient.chat_json() for structured scoring output.
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ Respond in JSON:
 
 @dataclass
 class CritiqueResult:
-    """Kết quả đánh giá chất lượng trajectory."""
+    """Trajectory quality evaluation result."""
 
     task_description: str
     scores: dict[str, float] = field(default_factory=dict)
@@ -82,10 +82,10 @@ class CritiqueResult:
 
 class ExperienceCritique:
     """
-    LLM-as-judge để đánh giá chất lượng task execution.
+    LLM-as-judge evaluator for task execution quality.
 
-    Lấy cảm hứng từ XSkill intra_sample_experiences():
-    - Gọi LLM với judge prompt
+    Inspired by XSkill intra-sample experience critique:
+    - Queries the LLM with a structured judge rubric
     - Parse structured JSON response
     - Determine if trajectory is worth extracting as experience
     """

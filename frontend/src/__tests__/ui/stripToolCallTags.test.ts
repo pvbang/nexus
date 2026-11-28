@@ -2,7 +2,7 @@ import { stripToolCallTags } from '@/components/ui/MarkdownRenderer'
 
 describe('stripToolCallTags', () => {
   it('leaves plain reasoning prose untouched', () => {
-    const text = 'Bây giờ tôi sẽ kiểm tra workspace hiện tại để xem có dữ liệu nào chưa.'
+    const text = 'Now I will inspect the current workspace to see if any data exists.'
     expect(stripToolCallTags(text)).toBe(text)
   })
 
@@ -22,14 +22,14 @@ describe('stripToolCallTags', () => {
 
   it('truncates at a fullwidth pipe-wrapped token (U+FF5C)', () => {
     const text =
-      'Bây giờ tôi sẽ kiểm tra workspace:\n<｜DSML｜function_calls{"x":1}'
-    expect(stripToolCallTags(text)).toBe('Bây giờ tôi sẽ kiểm tra workspace:')
+      'Now I will inspect the workspace:\n<｜DSML｜function_calls{"x":1}'
+    expect(stripToolCallTags(text)).toBe('Now I will inspect the workspace:')
   })
 
   it('truncates at a DeepSeek-style begin token', () => {
     const text =
-      'Tôi sẽ liệt kê thư mục.\n<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>function<｜tool▁sep｜>list_files'
-    expect(stripToolCallTags(text)).toBe('Tôi sẽ liệt kê thư mục.')
+      'I will list the directory.\n<｜tool▁calls▁begin｜><｜tool▁call▁begin｜>function<｜tool▁sep｜>list_files'
+    expect(stripToolCallTags(text)).toBe('I will list the directory.')
   })
 
   it('does not touch a bare word like function_calls in prose', () => {

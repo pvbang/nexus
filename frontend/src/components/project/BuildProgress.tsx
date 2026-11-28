@@ -69,10 +69,10 @@ function PhaseStep({ phase, isLast }: PhaseStepProps) {
           {phase.description}
         </div>
         {phase.status === 'active' && (
-          <div className="text-xs text-blue-400/70 mt-0.5">Đang xử lý...</div>
+          <div className="text-xs text-blue-400/70 mt-0.5">Processing...</div>
         )}
         {phase.status === 'error' && (
-          <div className="text-xs text-red-400/70 mt-0.5">Lỗi xảy ra</div>
+          <div className="text-xs text-red-400/70 mt-0.5">Error occurred</div>
         )}
         {phase.status === 'done' && phase.completedAt && (
           <div className="text-xs text-zinc-600 mt-0.5">
@@ -204,14 +204,14 @@ export function BuildProgress() {
       {errorsFixed > 0 && (
         <div className="flex items-center justify-center gap-1 text-xs text-amber-400/80 pt-1">
           <span>🔧</span>
-          <span>{errorsFixed} lỗi đã sửa</span>
+          <span>{errorsFixed} errors fixed</span>
         </div>
       )}
 
       {/* Error display */}
       {error && (
         <div className="p-2 bg-red-500/10 border border-red-500/30 rounded text-xs text-red-400">
-          <span className="font-medium">⚠️ Lỗi:</span> {error}
+          <span className="font-medium">⚠️ Error:</span> {error}
         </div>
       )}
     </div>

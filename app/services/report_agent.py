@@ -1299,8 +1299,8 @@ class ReportAgent:
                     "- Include specific examples, case studies, and data from the research.\n"
                     "- This executive summary should be a STANDALONE document that captures\n"
                     "  ALL essential insights without needing to read the full report.\n"
-                    "- Tạo báo cáo đầy đủ, chi tiết, bao gồm tất cả findings quan trọng.\n"
-                    "  Không tóm tắt quá mức. Mỗi section cần có phân tích sâu và ví dụ cụ thể."
+                    "- Produce a comprehensive, detailed report covering all significant findings.\n"
+                    "  Do not over-summarize. Every section should provide deep analysis and concrete examples."
                 ),
             },
             {
@@ -1388,8 +1388,8 @@ class ReportAgent:
                     "- Do NOT truncate or abbreviate ANY section\n"
                     "- Do NOT skip details — write EVERYTHING in full\n"
                     "- EXPAND thin sections with deeper analysis\n"
-                    "- Tạo báo cáo đầy đủ, chi tiết, bao gồm tất cả findings quan trọng.\n"
-                    "  Không tóm tắt quá mức. Mỗi section cần có phân tích sâu và ví dụ cụ thể.\n"
+                    "- Produce a comprehensive, detailed report covering all significant findings.\n"
+                    "  Do not over-summarize. Every section should provide deep analysis and concrete examples.\n"
                     "  Write as much detail as possible — this is the FINAL comprehensive report."
                 ),
             },

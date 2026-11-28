@@ -1,7 +1,7 @@
 """
 Nexus - SQLAlchemy Base & Database Models.
 
-Định nghĩa tất cả ORM models cho hệ thống.
+Defines all SQLAlchemy ORM models for Nexus.
 """
 
 import uuid
@@ -40,7 +40,7 @@ class Base(DeclarativeBase):
 
 
 class TimestampMixin:
-    """Mixin thêm created_at, updated_at cho mọi model."""
+    """Mixin adding created_at and updated_at timestamps to models."""
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -56,7 +56,7 @@ class TimestampMixin:
 
 
 class AgentModel(Base, TimestampMixin):
-    """Đại diện cho một AI Agent trong hệ thống."""
+    """Represents an AI Agent registered in Nexus."""
 
     __tablename__ = "agents"
 
@@ -108,7 +108,7 @@ class AgentModel(Base, TimestampMixin):
 
 
 class TaskModel(Base, TimestampMixin):
-    """Task được giao cho hệ thống xử lý."""
+    """Represents a task submitted to the orchestration system."""
 
     __tablename__ = "tasks"
 
@@ -251,7 +251,7 @@ class MessageModel(Base, TimestampMixin):
 
 
 class AgentMemoryModel(Base, TimestampMixin):
-    """Ký ức dài hạn của Agent (vector-indexed)."""
+    """Long-term vector-indexed memory record for an agent."""
 
     __tablename__ = "agent_memories"
 
@@ -390,7 +390,7 @@ class ConversationMessageModel(Base):
 
 
 class SkillModel(Base, TimestampMixin):
-    """Skill đã được đúc kết từ các task hoàn thành (task-level workflow)."""
+    """Reusable task-level workflow skill synthesized from completed tasks."""
 
     __tablename__ = "skills"
 
@@ -417,7 +417,7 @@ class SkillModel(Base, TimestampMixin):
 
 
 class ExperienceModel(Base, TimestampMixin):
-    """Experience đúc kết từ hành động - bài học chiến thuật (action-level)."""
+    """Action-level tactical experience distilled from agent execution."""
 
     __tablename__ = "experiences"
 
@@ -449,7 +449,7 @@ class ExperienceModel(Base, TimestampMixin):
 
 
 class ToolModel(Base, TimestampMixin):
-    """MCP Tool đã đăng ký trong hệ thống."""
+    """MCP tool registered in the platform."""
 
     __tablename__ = "tools"
 

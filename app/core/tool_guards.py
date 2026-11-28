@@ -54,8 +54,8 @@ class ToolRepetitionDetector:
 
     def __init__(
         self,
-        max_repetitions: int = 100,
-        window_size: int = 100,
+        max_repetitions: int = 5,
+        window_size: int = 30,
     ):
         self._max_repetitions = max_repetitions
         self._window_size = window_size

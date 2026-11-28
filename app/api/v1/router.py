@@ -1,7 +1,7 @@
 """
 Nexus - API v1 Router.
 
-Tổng hợp tất cả API endpoints.
+Aggregates all versioned REST API endpoints.
 
 Architecture: Protected router requires valid JWT (when AUTH_ENABLED=True).
 Public router (auth, system/info) is always accessible.
@@ -21,7 +21,7 @@ api_router = APIRouter()
 
 # ── Public routes (no auth required) ──
 api_router.include_router(auth.router, prefix="/auth", tags=["Auth"])
-api_router.include_router(system.router, prefix="/system", tags=["System"])
+api_router.include_router(system.public_router, prefix="/system", tags=["System"])
 # Public inbox: token-in-URL entry point for external users (no JWT).
 api_router.include_router(public_inbox.router, tags=["Public Inbox"])
 # Download endpoints use get_download_user (supports both Bearer header and ?token= query param)
@@ -32,6 +32,7 @@ api_router.include_router(artifacts_download_router, prefix="/artifacts", tags=[
 # When AUTH_ENABLED=False (dev mode), it returns "default_user" transparently.
 protected_router = APIRouter(dependencies=[Depends(get_current_user)])
 
+protected_router.include_router(system.router, prefix="/system", tags=["System"])
 protected_router.include_router(chat.router, prefix="/chat", tags=["Chat"])
 protected_router.include_router(attachments.router, prefix="/attachments", tags=["Attachments"])
 protected_router.include_router(tasks.router, prefix="/tasks", tags=["Tasks"])

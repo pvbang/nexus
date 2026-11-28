@@ -47,7 +47,7 @@ MAX_CHAIN_DEPTH = 10
 
 
 def estimate_tokens(text: str) -> int:
-    """Ước tính tokens (rule of thumb: ~4 chars = 1 token).
+    """Estimate token count (rule of thumb: ~4 chars = 1 token).
 
     NOTE (PERF-003): This is a rough estimate, NOT exact token counting via tiktoken.
     Actual token counts may differ by 20-30% depending on language and encoding.

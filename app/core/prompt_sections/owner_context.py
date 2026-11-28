@@ -140,11 +140,12 @@ def _build_full_section() -> str:
             addr = wallets.get(wallet_field, eth_addr)
             section += f"- **{platform}**: `{addr}`\n"
 
-    reg_email = getattr(settings, "email_username", "") or "phanvanbang.dev@gmail.com"
-    section += (
-        f"\n### Registration Email: `{reg_email}`\n"
-        "Use `fetch_emails` tool for OTP/verification codes.\n"
-    )
+    reg_email = getattr(settings, "email_username", "") or getattr(settings, "personal_email", "")
+    if reg_email:
+        section += (
+            f"\n### Registration Email: `{reg_email}`\n"
+            "Use `fetch_emails` tool for OTP/verification codes.\n"
+        )
 
     _FULL_CACHE = section
     return section

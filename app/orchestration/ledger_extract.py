@@ -37,7 +37,7 @@ def extract_did_what(output: str) -> str:
     """Extract a meaningful 'did_what' summary from agent output.
 
     Strategy (priority order):
-    1. Named DONE-work section (## ACCOMPLISHED / Conclusion / Kết quả …).
+    1. Named DONE-work section (## ACCOMPLISHED / Conclusion / Results …).
     1b. Explicit summary markers via regex (## Summary, FINAL ANSWER).
     2. The LAST paragraph that reads like a conclusion (not tool output).
     3. Fallback: first meaningful sentence from the tail.
@@ -94,7 +94,7 @@ def extract_did_what(output: str) -> str:
     # Strategy 3: Fallback — first sentence from last 600 chars.
     # Drop the leading partial word: text[-600:] almost always starts mid-word, and
     # if the tail has no sentence terminator the whole fragment was returned starting
-    # mid-word ("n Antigravity thành..."). Cut to the first space so the summary
+    # mid-word ("n Antigravity..."). Cut to the first space so the summary
     # begins on a real word.
     tail = text[-600:]
     # text[-600:] almost always begins mid-word. Drop everything up to the first
@@ -118,8 +118,8 @@ def extract_still_missing(output: str) -> str:
 
     did_what deliberately keeps only ACCOMPLISHED. The STILL MISSING section (what's
     left, the handoff to the next turn) had no home — blockers only got a crash
-    string — so "còn nợ / cần làm gì tiếp" was lost at write time. This captures it
-    (EN + VI headings, incl. "next step/next focus/remaining/còn thiếu") for the
+    string — so remaining blockers / next steps were lost at write time. This captures them
+    (headings incl. "next step/next focus/remaining/missing") for the
     ledger blockers field so the next turn knows what remains. Word-bounded, ≤600.
     """
     if not output:
@@ -129,7 +129,7 @@ def extract_still_missing(output: str) -> str:
     if len(body) < 3:
         return ""
     # A "nothing left" note is not an outstanding item — do not surface it.
-    if re.fullmatch(r"(?i)\W*(none|n/?a|nothing( left)?|-|✓|đã xong|không có)\W*", body):
+    if re.fullmatch(r"(?i)\W*(none|n/?a|nothing( left)?|-|✓|done)\W*", body):
         return ""
     return smart_truncate(body, 600)
 

@@ -230,10 +230,11 @@ def cmd_chat(args: argparse.Namespace) -> int:
         return _interactive_chat(args)
 
     if not args.message:
-        _error("Cần cung cấp message hoặc dùng --interactive. Ví dụ: nexus chat \"Hello\"")
+        _error("Please provide a message or use --interactive. Example: nexus chat \"Hello\"")
         return 1
 
     message = " ".join(args.message)
+    use_free = getattr(args, "free", False)
     payload: dict[str, Any] = {
         "message": message,
         "user_id": "cli_user",
@@ -273,7 +274,7 @@ def _interactive_chat(args: argparse.Namespace) -> int:
         print(_dim(f"  Model: free (Kilo Gateway anonymous)"))
     if profile:
         print(_dim(f"  Profile: {profile}"))
-    print(_dim("  Gõ /help để xem lệnh. /quit để thoát.\n"))
+    print(_dim("  Type /help for commands. Type /quit to exit.\n"))
 
     use_stream = getattr(args, "stream", False)
 
@@ -311,8 +312,8 @@ def _interactive_chat(args: argparse.Namespace) -> int:
                 content = data.get("message") or data.get("response", "")
                 print(f"\n{_render_markdown_simple(content)}\n")
         except httpx.ConnectError:
-            _error(f"Không kết nối được tới server tại {_base_url()}")
-            _info("Đảm bảo server đang chạy: uvicorn app.main:app")
+            _error(f"Could not connect to server at {_base_url()}")
+            _info("Make sure the server is running: uvicorn app.main:app")
         except httpx.HTTPStatusError as exc:
             _error(f"HTTP {exc.response.status_code}: {exc.response.text[:300]}")
         except KeyboardInterrupt:
@@ -339,19 +340,19 @@ def _handle_slash_command(cmd: str, session_id: str) -> tuple[int, str | None]:
     if verb == "/help":
         print(_dim(textwrap.dedent("""\
             Slash commands:
-              /quit, /exit     Thoát interactive mode
-              /clear           Tạo session mới
-              /status          Kiểm tra server status
-              /model           Hiển thị danh sách models
-              /profile         Hiển thị danh sách profiles
-              /think           Bật extended thinking (prefix message)
-              /help            Hiển thị help này
+              /quit, /exit     Exit interactive mode
+              /clear           Start a new session
+              /status          Check server status
+              /model           List available models
+              /profile         List available profiles
+              /think           Enable extended thinking (prefix message)
+              /help            Show this help message
         """)))
         return 0, None
 
     if verb == "/clear":
         new_sid = f"cli-{int(time.time())}"
-        _info(f"Session mới: {new_sid}")
+        _info(f"New session: {new_sid}")
         return 0, new_sid
 
     if verb == "/status":
@@ -380,7 +381,7 @@ def _handle_slash_command(cmd: str, session_id: str) -> tuple[int, str | None]:
             _error(str(exc))
         return 0, None
 
-    print(_dim(f"Lệnh không hợp lệ: {verb}. Gõ /help để xem danh sách."))
+    print(_dim(f"Invalid command: {verb}. Type /help to list commands."))
     return 0, None
 
 
@@ -493,7 +494,7 @@ def cmd_skills(args: argparse.Namespace) -> int:
 
     if action == "search":
         if not args.query:
-            _error("Cần cung cấp query. Ví dụ: nexus skills search \"python\"")
+            _error("Please provide a query. Example: nexus skills search \"python\"")
             return 1
         query = " ".join(args.query)
         data = _post("/skills/search", {"query": query})
@@ -519,7 +520,7 @@ def cmd_skills(args: argparse.Namespace) -> int:
 
     if action == "info":
         if not args.skill_id:
-            _error("Cần cung cấp skill_id. Ví dụ: nexus skills info python-developer")
+            _error("Please provide a skill_id. Example: nexus skills info python-developer")
             return 1
         data = _get(f"/skills/{args.skill_id}")
         if args.json:
@@ -573,7 +574,7 @@ def cmd_profiles(args: argparse.Namespace) -> int:
 
     if action == "set":
         if not args.name:
-            _error("Cần cung cấp profile name. Ví dụ: nexus profiles set coder")
+            _error("Please provide a profile name. Example: nexus profiles set coder")
             return 1
         session_id = args.session or f"cli-{int(time.time())}"
         data = _post(
@@ -804,9 +805,9 @@ def main(argv: list[str] | None = None) -> None:
     try:
         exit_code = handler(args)
     except httpx.ConnectError:
-        _error(f"Không kết nối được tới server tại {_base_url()}")
-        _info("Đảm bảo server đang chạy: uvicorn app.main:app --reload")
-        _info(f"Hoặc đặt NEXUS_API_URL nếu server ở địa chỉ khác.")
+        _error(f"Could not connect to server at {_base_url()}")
+        _info("Make sure the server is running: uvicorn app.main:app --reload")
+        _info("Or set NEXUS_API_URL if the server runs at another address.")
         sys.exit(1)
     except httpx.HTTPStatusError as exc:
         _error(f"HTTP {exc.response.status_code}")
@@ -820,7 +821,7 @@ def main(argv: list[str] | None = None) -> None:
             print(f"  {exc.response.text[:500]}", file=sys.stderr)
         sys.exit(1)
     except httpx.TimeoutException:
-        _error("Request timed out. Server có thể đang bận hoặc không phản hồi.")
+        _error("Request timed out. The server may be busy or unresponsive.")
         sys.exit(1)
     except KeyboardInterrupt:
         print(f"\n{_dim('Interrupted.')}")

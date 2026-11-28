@@ -1,0 +1,5 @@
+{
+  "name": "Nexus - Core Agent Dashboard",
+  "description": "Multi-agent orchestration dashboard with chat, task management, live monitoring, knowledge graph, and analytics.",
+  "requestFramePermissions": []
+}

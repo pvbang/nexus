@@ -938,7 +938,7 @@ export function UnifiedTimeline({ sessionId, className }: UnifiedTimelineProps) 
 /** Extract agent name from timeline entry title (e.g. "AgentName → toolName") */
 function extractAgentName(title: string): string | null {
   const arrowIdx = title.indexOf(' → ')
-  if (arrowIdx > 0) return title.slice(0, arrowIdx).replace(/^[🗣️⚔️🧑‍⚖️📝🔄]\s*/, '').trim()
+  if (arrowIdx > 0) return title.slice(0, arrowIdx).replace(/^(?:🗣️|⚔️|🧑‍⚖️|📝|🔄)\s*/u, '').trim()
   // debate proposal: "🗣️ AgentName proposes ..."
   const proposeMatch = title.match(/^🗣️\s+(.+?)\s+proposes/)
   if (proposeMatch) return proposeMatch[1]

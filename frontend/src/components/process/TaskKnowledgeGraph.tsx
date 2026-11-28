@@ -173,9 +173,25 @@ export function TaskKnowledgeGraph({ taskId, className }: TaskKnowledgeGraphProp
     return () => { cancelled = true; if (pollTimer) clearTimeout(pollTimer) }
   }, [taskId])
 
-  // Calculate layout
-  const width = containerRef.current?.clientWidth || 700
-  const height = containerRef.current?.clientHeight || 500
+  // Track container dimensions via ResizeObserver instead of reading ref during render
+  const [dimensions, setDimensions] = useState({ width: 700, height: 500 })
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const update = () => {
+      setDimensions({
+        width: el.clientWidth || 700,
+        height: el.clientHeight || 500,
+      })
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [data])
+
+  const { width, height } = dimensions
   const positions = useMemo(
     () => data ? calculatePositions(data.nodes, data.edges, width, height) : {},
     [data, width, height],

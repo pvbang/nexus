@@ -202,9 +202,9 @@ def test_parse_sections_splits_named_blocks():
     assert "mechanical drawing" in secs["still_missing"]
     assert "preamble" in secs[""]
 
-def test_parse_sections_vietnamese_headings():
-    secs = parse_output_sections("## Kết quả\n- Đã tính xong.\n")
-    assert "Đã tính xong" in secs["conclusion"]
+def test_parse_sections_conclusion_headings():
+    secs = parse_output_sections("## Results\n- Calculation completed.\n")
+    assert "Calculation completed" in secs["conclusion"]
 
 def test_parse_sections_no_headings_is_preamble():
     secs = parse_output_sections("just prose, no headings here")
@@ -213,7 +213,7 @@ def test_parse_sections_no_headings_is_preamble():
 
 def test_classify_accomplished_is_priority_zero():
     assert classify_section("ACCOMPLISHED")[1] == 0
-    assert classify_section("Kết quả")[1] == 0
+    assert classify_section("Results")[1] == 0
     assert classify_section("STILL MISSING")[1] == 1
     assert classify_section("KEY FINDINGS")[1] == 2
     assert classify_section("Random Heading") == ("other", 3)
@@ -233,20 +233,18 @@ from collections import OrderedDict
 
 # Canonical section keys → priority (0 = inviolable conclusion/done-work,
 # 1 = inviolable remaining-work steer, 2 = elastic findings, 3 = elastic other).
-# EN + VI aliases observed in real ACTIVITY.md across the audited runs.
 _SECTION_ALIASES: tuple[tuple[tuple[str, ...], str, int], ...] = (
     (("accomplished", "summary", "conclusion", "final", "result",
-      "kết quả", "kết luận", "đã hoàn thành", "tóm lại", "báo cáo hoàn thành",
-      "báo cáo"), "conclusion" if False else "accomplished", 0),
-    (("still missing", "next focus", "next step", "remaining", "còn thiếu",
-      "chưa hoàn thành"), "still_missing", 1),
-    (("key findings", "key data", "findings", "dữ liệu", "phát hiện"),
+      "results", "completed", "completion report", "deliverable",
+      "report"), "accomplished", 0),
+    (("still missing", "next focus", "next step", "remaining", "open items",
+      "unfinished"), "still_missing", 1),
+    (("key findings", "key data", "findings", "data", "discoveries"),
      "key_findings", 2),
 )
-# Flatten to a lookup that also yields a stable canonical key for VI conclusion
-# headings (they map to "conclusion" so extract_did_what can prefer them too).
-_CANON_OVERRIDES = {"kết quả": "conclusion", "kết luận": "conclusion",
-                    "đã hoàn thành": "conclusion", "tóm lại": "conclusion"}
+# Map explicit conclusion headings to the "conclusion" canonical key.
+_CANON_OVERRIDES = {"results": "conclusion", "conclusion": "conclusion",
+                    "completed": "conclusion", "summary": "conclusion"}
 
 SECTION_PRIORITY: tuple[tuple[str, int], ...] = (
     ("accomplished", 0), ("conclusion", 0),
@@ -460,10 +458,10 @@ def test_did_what_prefers_accomplished_over_still_missing():
     assert "Detailed mechanical drawing" not in out  # must NOT be the STILL MISSING
 
 
-def test_did_what_vietnamese_conclusion():
-    text = "Dài dòng mở đầu.\n\n## Kết quả\n- Đã hoàn thành mô phỏng, hiệu suất 23%.\n" + ("y" * 600)
+def test_did_what_results_conclusion():
+    text = "Verbose introduction.\n\n## Results\n- Completed simulation, efficiency 23%.\n" + ("y" * 600)
     out = extract_did_what(text)
-    assert "hoàn thành mô phỏng" in out
+    assert "Completed simulation" in out
 
 
 def test_did_what_existing_summary_still_works():

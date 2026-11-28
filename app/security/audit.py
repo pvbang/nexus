@@ -376,8 +376,8 @@ class SecurityAuditRunner:
         settings = get_settings()
 
         # Check if auth is effectively disabled
-        from app.core.auth import AUTH_ENABLED
-        if not AUTH_ENABLED and settings.app_env == "production":
+        from app.core.auth import is_auth_enabled
+        if not is_auth_enabled() and settings.app_env == "production":
             findings.append(AuditFinding(
                 id="auth_disabled_production",
                 title="Authentication disabled in production",
@@ -385,7 +385,7 @@ class SecurityAuditRunner:
                 category=AuditCategory.AUTH,
                 description="JWT auth is disabled (default secret key) but app_env=production",
                 remediation="Set JWT_SECRET_KEY to enable authentication",
-                affected_component="app.core.auth.AUTH_ENABLED",
+                affected_component="app.core.auth.is_auth_enabled",
             ))
 
         # Check JWT expiry

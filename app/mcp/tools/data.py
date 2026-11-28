@@ -58,7 +58,7 @@ def _check_docx_available() -> bool:
 
 
 async def handle_parse_json(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Parse và format JSON data."""
+    """Parse and format JSON data."""
     data = params.get("data", "")
     try:
         if isinstance(data, str):
@@ -72,7 +72,7 @@ async def handle_parse_json(params: dict[str, Any], **kwargs: Any) -> dict[str, 
 
 
 async def handle_generate_report(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Tạo report file (markdown)."""
+    """Generate a Markdown report file."""
     title = params.get("title", "Report")
     content = params.get("content", "")
     filename = params.get("filename", f"report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md")
@@ -92,7 +92,7 @@ async def handle_generate_report(params: dict[str, Any], **kwargs: Any) -> dict[
 
 async def handle_generate_word_document(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
     """
-    Tạo Word document (DOCX) từ markdown content.
+    Generate a Word document (DOCX) from Markdown content.
 
     Enhanced features:
     - Markdown table → Word table conversion
@@ -101,7 +101,7 @@ async def handle_generate_word_document(params: dict[str, Any], **kwargs: Any) -
     - Bullet/numbered lists
     - Blockquotes
     - Horizontal rules
-    - Robust error handling (KHÔNG fallback im lặng)
+    - Robust error handling (never silently falls back)
     """
     title = params.get("title", "Document")
     content = params.get("content", "")
@@ -112,7 +112,7 @@ async def handle_generate_word_document(params: dict[str, Any], **kwargs: Any) -
         if not docx_available():
             return {
                 "success": False,
-                "output": "❌ pandoc chưa được cài (cần để sinh .docx chuyên nghiệp). Cài: apt-get install pandoc",
+                "output": "❌ pandoc is not installed (required to build .docx files). Install via: apt-get install pandoc",
                 "data": {"error": "pandoc not installed"},
                 "artifacts": [],
             }

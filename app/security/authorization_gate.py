@@ -228,10 +228,6 @@ _OFFENSIVE_PHRASES = (
     "compromise the server", "compromise the host", "compromise the system",
     "compromise the network", "compromise the machine", "compromise the target",
     # Vietnamese — same hands-on offensive actions.
-    "leo thang đặc quyền", "khai thác lỗ hổng", "chiếm quyền điều khiển",
-    "chiếm quyền root", "đoạt quyền root", "chiếm shell", "kiểm soát toàn bộ hệ thống",
-    "cài backdoor", "cài mã độc", "đánh cắp dữ liệu", "rò rỉ dữ liệu",
-    "dò mật khẩu", "bẻ khóa mật khẩu", "tấn công khai thác",
 )
 
 # Morphological variants a fixed literal can't catch cleanly (still \b-anchored

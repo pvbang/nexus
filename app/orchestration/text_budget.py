@@ -90,17 +90,15 @@ def keep_head_tail(text: str, head: int, tail: int, marker: bool = True) -> str:
 # steer, 2 = elastic findings, 3 = elastic other.
 _SECTION_ALIASES: tuple[tuple[tuple[str, ...], str, int], ...] = (
     (("accomplished", "summary", "conclusion", "final", "result",
-      "báo cáo hoàn thành", "báo cáo"), "accomplished", 0),
+      "completion report", "summary"), "accomplished", 0),
     (("still missing", "next focus", "next step", "remaining",
-      "còn thiếu", "chưa hoàn thành"), "still_missing", 1),
-    (("key findings", "key data", "findings", "dữ liệu", "phát hiện"),
+      "incomplete", "unfinished"), "still_missing", 1),
+    (("key findings", "key data", "findings", "results"),
      "key_findings", 2),
 )
 # Vietnamese conclusion headings normalise to the canonical "conclusion" key
 # (so extract_did_what can prefer them as done-work, priority 0).
 _CANON_OVERRIDES: dict[str, str] = {
-    "kết quả": "conclusion", "kết luận": "conclusion",
-    "đã hoàn thành": "conclusion", "tóm lại": "conclusion",
 }
 
 SECTION_PRIORITY: tuple[tuple[str, int], ...] = (

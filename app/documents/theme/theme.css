@@ -1,6 +1,6 @@
 /* app/documents/theme/theme.css
-   Design language dùng chung cho WeasyPrint (PDF) và frontend preview.
-   Đường dẫn font tương đối được resolve qua base_url khi render PDF. */
+   Shared design language for WeasyPrint (PDF) and frontend document preview.
+   Relative font URLs are resolved via base_url during PDF rendering. */
 
 @font-face {
   font-family: "Noto Sans";

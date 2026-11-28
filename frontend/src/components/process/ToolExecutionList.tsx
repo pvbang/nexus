@@ -275,7 +275,7 @@ function ToolExecutionCard({ exec, onExpand }: { exec: ToolExecution; onExpand: 
             type="button"
             onClick={() => onExpand(exec)}
             className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-[#1a1a2e] text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
-            title="Xem đầy đủ"
+            title="View full output"
           >
             <Maximize2 className="h-3.5 w-3.5" />
           </button>

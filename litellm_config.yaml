@@ -17,7 +17,7 @@ model_list:
       model: openai/kilo-auto/free
       api_base: "https://api.kilo.ai/api/gateway/v1"
       api_key: "anonymous"
-  - model_name: mekongai-api-free
+  - model_name: nexus-api-free
     litellm_params:
       model: openai/kilo-auto/free
       api_base: "https://api.kilo.ai/api/gateway/v1"

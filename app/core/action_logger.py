@@ -4,7 +4,7 @@ Nexus - Structured Action Logger.
 JSONL-based audit trail for agent actions, tool calls, swarm rounds,
 and system events.
 
-Pattern từ MiroFish: structured JSONL logging per agent/swarm session.
+Structured JSONL action logging per agent/orchestration session.
 
 Each action is appended as a single JSON line to:
   workspace/logs/{session_id}/actions.jsonl

@@ -216,7 +216,9 @@ export function ArtifactsPanel() {
 
   // Auto-refresh: 30s + only when tab visible
   useEffect(() => {
-    void loadData()
+    const initialTimer = setTimeout(() => {
+      void loadData()
+    }, 0)
 
     let interval: ReturnType<typeof setInterval> | null = null
 
@@ -250,6 +252,7 @@ export function ArtifactsPanel() {
     document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
+      clearTimeout(initialTimer)
       stopInterval()
       document.removeEventListener('visibilitychange', handleVisibility)
     }
@@ -262,7 +265,7 @@ export function ArtifactsPanel() {
 
     // Large file protection: don't fetch content for files > 500KB
     if (file.size > LARGE_FILE_THRESHOLD && !BINARY_TYPES.has(file.type)) {
-      setContentInfo({ content: null, is_binary: false, type: file.type, message: 'File quá lớn' })
+      setContentInfo({ content: null, is_binary: false, type: file.type, message: 'File is too large' })
       setFileContent('')
       setFileLoading(false)
       return
@@ -411,8 +414,8 @@ export function ArtifactsPanel() {
           {(!data || (data.sessions.length === 0 && (!data.orphan_tasks || data.orphan_tasks.length === 0) && data.global.length === 0)) && (
             <div className="text-center py-16 animate-fade-in">
               <div className="text-4xl mb-3">📂</div>
-              <p className="text-sm text-text-secondary dark:text-[#a0a0b8] font-medium">Chưa có artifacts</p>
-              <p className="text-xs text-text-muted dark:text-[#6b6b85] mt-1">Agents sẽ tạo files khi xử lý task</p>
+              <p className="text-sm text-text-secondary dark:text-[#a0a0b8] font-medium">No artifacts yet</p>
+              <p className="text-xs text-text-muted dark:text-[#6b6b85] mt-1">Agents will generate files while executing tasks</p>
             </div>
           )}
 
@@ -808,7 +811,7 @@ export function ArtifactsPanel() {
                   <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg mb-4">
                     <Eye className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                     <span className="text-xs text-amber-700 dark:text-amber-400">
-                      File quá lớn ({formatSize(selectedFile.size)}) — không hiển thị preview
+                      File is too large ({formatSize(selectedFile.size)}) — preview unavailable
                     </span>
                   </div>
                   <button
@@ -869,9 +872,9 @@ export function ArtifactsPanel() {
               <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-gray-100 to-gray-50 dark:from-[#1a1a2e] dark:to-[#151525] border border-gray-200/80 dark:border-[#2a2a45] flex items-center justify-center text-4xl mx-auto mb-5 shadow-sm">
                 📁
               </div>
-              <p className="text-sm text-text-dark dark:text-[#e4e4ed] font-semibold">Chọn file để xem nội dung</p>
+              <p className="text-sm text-text-dark dark:text-[#e4e4ed] font-semibold">Select a file to preview</p>
               <p className="text-xs text-text-muted dark:text-[#6b6b85] mt-1.5 max-w-[200px] mx-auto leading-relaxed">
-                Click vào file ở sidebar bên trái để preview
+                Click a file in the left sidebar to inspect its contents
               </p>
             </div>
           </div>

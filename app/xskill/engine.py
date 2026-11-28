@@ -1,8 +1,8 @@
 """
 Nexus - XSkill Continual Learning Engine.
 
-Tầng cao nhất: điều phối Experience Manager + Skill Builder.
-Tích hợp trực tiếp vào Core Orchestrator.
+Top-level coordinator combining Experience Manager and Skill Builder.
+Integrates directly into the Core Orchestrator.
 """
 
 import re
@@ -20,9 +20,9 @@ logger = structlog.get_logger(__name__)
 
 # ── Trivial Task Gate: patterns that should NEVER create skills ──
 _TRIVIAL_PATTERNS = [
-    "xin chào", "hello", "hi", "hey", "chào", "thanks", "cảm ơn",
-    "bye", "tạm biệt", "ok", "okay", "good", "tốt", "được",
-    "yes", "no", "vâng", "không", "ừ", "uhm",
+    "hello", "hi", "hey", "greetings", "thanks", "thank you",
+    "bye", "goodbye", "ok", "okay", "good", "great", "sure",
+    "yes", "no", "yep", "nope", "uhm",
 ]
 _TRIVIAL_REGEX = re.compile(
     r"^(" + "|".join(re.escape(p) for p in _TRIVIAL_PATTERNS) + r")[\s!?.,:;]*$",
@@ -39,9 +39,9 @@ class ContinualLearningEngine:
     """
     XSkill Continual Learning Engine.
 
-    Cung cấp 2 operations chính:
-    1. retrieve_knowledge() - gọi TRƯỚC khi execute task
-    2. accumulate_knowledge() - gọi SAU khi task hoàn thành
+    Exposes two primary operations:
+    1. retrieve_knowledge() — called BEFORE task execution
+    2. accumulate_knowledge() — called AFTER task completion
     """
 
     def __init__(self, db: AsyncSession, llm: Optional[LLMClient] = None):
@@ -57,9 +57,9 @@ class ContinualLearningEngine:
         max_experiences: int = 5,
     ) -> dict[str, Any]:
         """
-        Phase 2 (Inference): Retrieve knowledge TRƯỚC khi execute task.
+        Phase 2 (Inference): Retrieve relevant knowledge BEFORE task execution.
 
-        Trả về skills và experiences phù hợp để inject vào agent prompts.
+        Returns matching skills and experiences for injection into agent prompts.
         """
         skills = await self.skill_builder.retrieve_relevant_skills(
             task_description, limit=max_skills
@@ -68,7 +68,7 @@ class ContinualLearningEngine:
             task_description, limit=max_experiences
         )
 
-        # Build context string cho injection vào system prompts
+        # Build formatted context string for system prompt injection
         context_parts: list[str] = []
 
         if skills:
@@ -111,15 +111,15 @@ class ContinualLearningEngine:
         trajectory: Optional[list[dict[str, Any]]] = None,
     ) -> bool:
         """
-        Trivial Task Gate: chỉ tích lũy knowledge khi task có giá trị học hỏi.
+        Trivial Task Gate: accumulates knowledge only when a task has learning value.
 
         Prevents skill/experience creation for:
-        - Greetings ("Xin chào", "Hello", etc.)
+        - Greetings ("Hello", "Hi", etc.)
         - Very short tasks (< 30 chars)
         - Trivial responses (< 300 chars output)
         - Tasks without meaningful execution (no tool calls AND short response)
         """
-        # Rule 1: Task description quá ngắn = trivial
+        # Rule 1: Very short task descriptions are trivial
         desc = task_description.strip()
         if len(desc) < _MIN_TASK_DESC_LENGTH:
             logger.debug("xskill_gate_skip_short_desc", desc_len=len(desc))
@@ -165,9 +165,9 @@ class ContinualLearningEngine:
         trajectory: Optional[list[dict[str, Any]]] = None,
     ) -> dict[str, Any]:
         """
-        Phase 1 (Accumulation): Đúc kết knowledge SAU khi task hoàn thành.
+        Phase 1 (Accumulation): Distill knowledge AFTER task completion.
 
-        Chạy background: tạo Skills + Experiences từ trajectory.
+        Runs in the background to synthesize Skills and Experiences from trajectories.
 
         If trajectory is provided (≥3 entries), uses the full pipeline:
         compress → critique → extract (via ExperienceManager.process_completed_task).
@@ -191,7 +191,7 @@ class ContinualLearningEngine:
             )
             return accumulated
 
-        # Chỉ build skill từ task thành công
+        # Only synthesize skills from successful tasks
         if task_status == "completed":
             skill = await self.skill_builder.build_skill(
                 task_description=task_description,
@@ -262,7 +262,7 @@ class ContinualLearningEngine:
         return accumulated
 
     async def get_stats(self) -> dict[str, Any]:
-        """Thống kê XSkill knowledge base."""
+        """Return XSkill knowledge base statistics."""
         skill_stats = await self.skill_builder.get_stats()
         experiences = await self.experience_mgr.list_all(limit=1)
 

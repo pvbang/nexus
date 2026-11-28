@@ -1,9 +1,9 @@
 """
 Nexus - Project Builder Templates.
 
-Registry of project templates cho các tech stack phổ biến.
-Cung cấp scaffold files, dependencies, và dev/build commands
-để khởi tạo project nhanh chóng.
+Registry of project templates for popular full-stack frameworks.
+Provides scaffold files, dependencies, and dev/build commands
+for rapid project initialization.
 """
 
 from __future__ import annotations
@@ -18,9 +18,9 @@ logger = structlog.get_logger(__name__)
 class ProjectTemplateRegistry:
     """Registry of project templates for common tech stacks.
 
-    Mỗi template chứa:
+    Each template contains:
     - name, description, tech_stack
-    - scaffold_files: list[dict] với path + content (dùng {project_name} placeholder)
+    - scaffold_files: list[dict] with path and content (supports {project_name} placeholder)
     - dependencies: DependencySpec
     - dev_command, build_command, default_port
     """
@@ -30,19 +30,19 @@ class ProjectTemplateRegistry:
         self._register_defaults()
 
     def get_template(self, tech: str) -> dict | None:
-        """Lấy template theo tên tech stack."""
+        """Look up a project template by tech stack name."""
         return self._templates.get(tech)
 
     def list_templates(self) -> list[str]:
-        """Liệt kê tất cả template names có sẵn."""
+        """List all registered template names."""
         return list(self._templates.keys())
 
     def get_scaffold_files(
         self, tech: str, project_name: str
     ) -> list[FileSpec]:
-        """Trả về danh sách FileSpec đã interpolate {project_name}.
+        """Return FileSpec entries with {project_name} interpolated.
 
-        Returns empty list nếu template không tồn tại.
+        Returns an empty list if the template does not exist.
         """
         template = self._templates.get(tech)
         if not template:

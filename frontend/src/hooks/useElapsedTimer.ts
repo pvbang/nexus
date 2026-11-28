@@ -52,40 +52,30 @@ export function useElapsedTimer({
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useEffect(() => {
-    if (isActive) {
-      // Immediately sync
+    if (!isActive) {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+        intervalRef.current = null
+      }
+      return undefined
+    }
+
+    intervalRef.current = setInterval(() => {
       setElapsedMs(Math.max(0, Date.now() - startTimestamp))
+    }, 100)
 
-      intervalRef.current = setInterval(() => {
-        setElapsedMs(Math.max(0, Date.now() - startTimestamp))
-      }, 100)
-
-      return () => {
-        if (intervalRef.current) {
-          clearInterval(intervalRef.current)
-          intervalRef.current = null
-        }
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+        intervalRef.current = null
       }
     }
+  }, [isActive, startTimestamp])
 
-    // Timer stopped — use server duration if available
-    if (finalDurationMs != null) {
-      setElapsedMs(finalDurationMs)
-    }
-
-    // Cleanup any lingering interval
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current)
-      intervalRef.current = null
-    }
-
-    return undefined
-  }, [isActive, startTimestamp, finalDurationMs])
+  const effectiveElapsedMs = !isActive && finalDurationMs != null ? finalDurationMs : elapsedMs
 
   return {
-    elapsedMs,
-    elapsedFormatted: formatElapsed(
-      !isActive && finalDurationMs != null ? finalDurationMs : elapsedMs,
-    ),
+    elapsedMs: effectiveElapsedMs,
+    elapsedFormatted: formatElapsed(effectiveElapsedMs),
   }
 }

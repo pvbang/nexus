@@ -2,15 +2,15 @@
 Nexus - Information Classification System.
 
 Implements Vietnamese state secret classification levels per:
-- Luật Bảo vệ Bí mật Nhà nước 2018 (Law on Protection of State Secrets)
-- Nghị định 26/2020/NĐ-CP (implementing regulations)
+- Statutory Information Classification Framework
+- Implementing Security Handling Regulations
 
 Classification levels:
-- TUYỆT MẬT (Top Secret) — Đặc biệt quan trọng
-- TỐI MẬT (Secret) — Rất quan trọng
-- MẬT (Confidential) — Quan trọng
-- NỘI BỘ (Internal) — Hạn chế phổ biến
-- CÔNG KHAI (Unclassified) — Không hạn chế
+- TOP SECRET — Exceptionally grave impact
+- SECRET — Serious impact
+- CONFIDENTIAL — Sensitive operational impact
+- INTERNAL — Restricted internal distribution
+- UNCLASSIFIED — Unrestricted distribution
 """
 
 from __future__ import annotations
@@ -27,64 +27,64 @@ logger = structlog.get_logger(__name__)
 
 class ClassificationLevel(IntEnum):
     """
-    Vietnamese classification levels per Luật Bảo vệ BMNN 2018.
+    Information classification levels for sensitive data governance.
 
     Higher number = more restricted. Used for access control comparisons:
     user.clearance >= document.classification → access granted.
     """
-    CONG_KHAI = 0       # Công khai — Unclassified
-    NOI_BO = 1          # Nội bộ — Internal/Restricted
-    MAT = 2             # Mật — Confidential
-    TOI_MAT = 3         # Tối Mật — Secret
-    TUYET_MAT = 4       # Tuyệt Mật — Top Secret
+    CONG_KHAI = 0       # Unclassified
+    NOI_BO = 1          # Internal / Restricted
+    MAT = 2             # Confidential
+    TOI_MAT = 3         # Secret
+    TUYET_MAT = 4       # Top Secret
 
 
 CLASSIFICATION_LABELS: Dict[ClassificationLevel, Dict[str, str]] = {
     ClassificationLevel.CONG_KHAI: {
-        "vi": "CÔNG KHAI",
+        "label": "UNCLASSIFIED",
         "en": "UNCLASSIFIED",
-        "description": "Thông tin không hạn chế phổ biến",
+        "description": "Information cleared for unrestricted distribution",
         "marking": "",
-        "handling": "Không yêu cầu đặc biệt",
+        "handling": "No special handling requirements",
     },
     ClassificationLevel.NOI_BO: {
-        "vi": "NỘI BỘ",
+        "label": "INTERNAL",
         "en": "INTERNAL",
-        "description": "Hạn chế phổ biến trong phạm vi cơ quan",
-        "marking": "NỘI BỘ",
-        "handling": "Chỉ phổ biến trong cơ quan, không công khai",
+        "description": "Restricted to internal organizational distribution",
+        "marking": "INTERNAL",
+        "handling": "Internal distribution only; do not publish externally",
     },
     ClassificationLevel.MAT: {
-        "vi": "MẬT",
+        "label": "CONFIDENTIAL",
         "en": "CONFIDENTIAL",
-        "description": "Bí mật nhà nước mức Mật (Điều 9, Luật BVBMNN 2018)",
-        "marking": "MẬT",
+        "description": "Confidential tier requiring controlled access",
+        "marking": "CONFIDENTIAL",
         "handling": (
-            "Bảo quản tại nơi an toàn. Chỉ người có thẩm quyền tiếp cận. "
-            "Ghi nhật ký truy cập. Mã hóa khi truyền tải điện tử."
+            "Store securely. Authorized personnel only. "
+            "Audit all access. Encrypt during electronic transit."
         ),
     },
     ClassificationLevel.TOI_MAT: {
-        "vi": "TỐI MẬT",
+        "label": "SECRET",
         "en": "SECRET",
-        "description": "Bí mật nhà nước mức Tối Mật (Điều 8, Luật BVBMNN 2018)",
-        "marking": "TỐI MẬT",
+        "description": "Secret tier requiring strict authorization controls",
+        "marking": "SECRET",
         "handling": (
-            "Bảo quản trong két/tủ có khóa. Truy cập theo danh sách được phê duyệt. "
-            "Ghi nhật ký chi tiết mọi truy cập. Không sao chép khi chưa được phê duyệt. "
-            "Mã hóa với khóa riêng khi truyền tải."
+            "Store in locked physical/encrypted vault. Approved roster access only. "
+            "Log all access in detail. No duplication without authorization. "
+            "Encrypt with dedicated keys in transit."
         ),
     },
     ClassificationLevel.TUYET_MAT: {
-        "vi": "TUYỆT MẬT",
+        "label": "TOP SECRET",
         "en": "TOP SECRET",
-        "description": "Bí mật nhà nước mức Tuyệt Mật (Điều 7, Luật BVBMNN 2018)",
-        "marking": "TUYỆT MẬT",
+        "description": "Top Secret tier requiring maximum security safeguards",
+        "marking": "TOP SECRET",
         "handling": (
-            "Bảo quản đặc biệt, phòng riêng có kiểm soát ra vào. "
-            "Chỉ người đứng đầu cơ quan phê duyệt truy cập. "
-            "Không được mang ra khỏi cơ quan. Ghi nhật ký với xác thực 2 người. "
-            "Mã hóa cấp quốc gia khi truyền tải. Tiêu hủy theo quy trình đặc biệt."
+            "Store in restricted access-controlled facility. "
+            "Executive-level approval required for access. "
+            "Never remove from secure perimeter. Dual-custody access audit required. "
+            "Use approved high-assurance encryption in transit and certified destruction."
         ),
     },
 }
@@ -92,9 +92,9 @@ CLASSIFICATION_LABELS: Dict[ClassificationLevel, Dict[str, str]] = {
 
 # Declassification timeline per Vietnamese law
 DECLASSIFICATION_PERIODS: Dict[ClassificationLevel, int] = {
-    ClassificationLevel.MAT: 10,          # 10 năm (có thể gia hạn)
-    ClassificationLevel.TOI_MAT: 20,      # 20 năm (có thể gia hạn)
-    ClassificationLevel.TUYET_MAT: 30,    # 30 năm (có thể gia hạn)
+    ClassificationLevel.MAT: 10,          # 10 years (renewable)
+    ClassificationLevel.TOI_MAT: 20,      # 20 years (renewable)
+    ClassificationLevel.TUYET_MAT: 30,    # 30 years (renewable)
 }
 
 
@@ -128,12 +128,12 @@ class ClassificationEngine:
     """
     Enforces information classification and access control.
 
-    Per Luật Bảo vệ Bí mật Nhà nước 2018:
-    - Điều 7: Tuyệt Mật — information whose disclosure would cause
+    Classification impact definitions:
+    - Top Secret — information whose disclosure would cause
       exceptionally grave damage to national interests
-    - Điều 8: Tối Mật — information whose disclosure would cause
+    - Secret — information whose disclosure would cause
       serious damage to national interests
-    - Điều 9: Mật — information whose disclosure would cause
+    - Confidential — information whose disclosure would cause
       damage to national interests
     """
 

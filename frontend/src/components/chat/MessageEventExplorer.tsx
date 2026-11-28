@@ -163,13 +163,13 @@ function formatDuration(ms: number): string {
 // ── Filter Category Labels ────────────────────────────────────
 
 const FILTER_LABELS: Record<EventTypeFilter, string> = {
-  all: 'Tất cả',
+  all: 'All',
   tool: 'Tool Calls',
   thinking: 'Thinking',
   debate: 'Debate',
   analysis: 'Analysis',
   step: 'Steps',
-  other: 'Khác',
+  other: 'Other',
 }
 
 const FILTER_ICONS: Record<EventTypeFilter, React.ReactNode> = {
@@ -359,14 +359,14 @@ export function MessageEventExplorer({
             <div className="mt-2 flex items-center gap-2 flex-wrap text-[11px]">
               {/* Pagination info */}
               <div className="flex items-center gap-1.5 text-[10px] text-gray-500 dark:text-gray-400">
-                <span>Đang hiển thị {visibleTimeline.length}/{filteredTimeline.length}</span>
+                <span>Showing {visibleTimeline.length}/{filteredTimeline.length}</span>
               </div>
 
               {/* Show/Hide Details toggle */}
               <button
                 onClick={() => setShowAllItems((p) => !p)}
                 className="flex items-center gap-1 px-2 py-1 rounded-md border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 transition-colors"
-                title={showAllItems ? "Thu gọn" : "Hiện chi tiết"}
+                title={showAllItems ? "Collapse" : "Show details"}
               >
                 {showAllItems ? (
                   <>
@@ -429,7 +429,7 @@ export function MessageEventExplorer({
                   ) : (
                     <Download className="h-3 w-3" />
                   )}
-                  Tải chi tiết đầy đủ
+                  Load full details
                 </button>
               )}
 
@@ -445,7 +445,7 @@ export function MessageEventExplorer({
               {isLoaded && (
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                   <CheckCircle2 className="h-3 w-3" />
-                  Đã tải đầy đủ
+                  Fully loaded
                 </span>
               )}
             </div>
@@ -540,7 +540,7 @@ export function MessageEventExplorer({
               {/* Empty state */}
               {visibleTimeline.length === 0 && (
                 <div className="text-center text-gray-400 text-[11px] py-4">
-                  Không có events phù hợp với filter hiện tại.
+                  No events match the current filter.
                 </div>
               )}
             </div>

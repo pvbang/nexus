@@ -396,7 +396,7 @@ export interface ResourceAlertEvent {
 // event types that are handled at runtime but had no interfaces.
 // ============================================================
 
-/** Gate check event trước khi vào debate */
+/** Gate check event before entering debate */
 export interface DebateGateCheckEvent {
   id: string
   type: 'debate_gate_check'

@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-24
 **Branch:** `fix/group-b-c-number-integrity`
-**Origin:** Forensic audit of task `f188a4c4` (`workspace_data/tasks/f188a4c4/AUDIT_REPORT.md`, NHÓM C).
+**Origin:** Forensic audit of task `f188a4c4` (`workspace_data/tasks/f188a4c4/AUDIT_REPORT.md`, Group C).
 
 ## Problem
 

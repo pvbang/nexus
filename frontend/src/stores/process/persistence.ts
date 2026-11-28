@@ -9,7 +9,7 @@
 
 import type { ProcessStage } from '@/types/process';
 
-const LS_KEY_TASK_STATE = 'mekongai_task_state';
+const LS_KEY_TASK_STATE = 'nexus_task_state';
 const MAX_ENTRIES = 50;
 
 interface TaskStateEntry {

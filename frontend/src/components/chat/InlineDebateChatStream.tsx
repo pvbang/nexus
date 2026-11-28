@@ -623,7 +623,7 @@ export function InlineDebateChatStream({ sessionId }: InlineDebateChatStreamProp
     const state = extractDebateState(executionEvents)
     if (!state) return null
     // FIX: If process completed (stage moved past debating, or completion events exist),
-    // debate is no longer active — hide the "Agents đang tranh luận..." spinner
+    // debate is no longer active — hide the "Agents debating..." spinner
     if (state.isActive) {
       // Check 1: Process stage moved past debating
       // DEBATE-VIS-FIX: Removed '' from completedStages. Empty string means stage not yet set
@@ -744,7 +744,7 @@ export function InlineDebateChatStream({ sessionId }: InlineDebateChatStreamProp
                 <span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: '300ms' }} />
               </div>
               <span className="text-[11px] text-gray-500 dark:text-gray-400 ml-1">
-                Agents đang tranh luận...
+                Agents debating...
               </span>
             </div>
           </div>

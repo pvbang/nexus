@@ -1,11 +1,11 @@
 """
 Nexus - Trajectory Compressor.
 
-Post-process task execution logs thành structured training data.
-Lấy cảm hứng từ XSkill trajectory_summary.py:
-- Compress raw trajectory steps thành structured records
-- Extract key decision points và tool usage patterns
-- Generate training data (SFT format) và markdown reports
+Post-processes raw execution logs into structured trajectory records.
+Inspired by XSkill trajectory summarization:
+- Compresses raw trajectory steps into structured records
+- Extracts key decision points and tool usage patterns
+- Exports SFT training datasets and Markdown reports
 
 Input: list of trajectory steps (role, content, tool_calls, tool_results, timestamps)
 Output: TrajectoryRecord — structured summary cho:
@@ -38,7 +38,7 @@ MAX_RETRIES = 3
 
 @dataclass
 class TrajectoryStep:
-    """Một bước đơn trong trajectory đã được compress."""
+    """A single compressed step inside a trajectory."""
 
     step_num: int
     role: str  # "user", "assistant", "tool"
@@ -52,7 +52,7 @@ class TrajectoryStep:
 
 @dataclass
 class TrajectoryRecord:
-    """Kết quả compress của toàn bộ trajectory."""
+    """Compressed representation of a full task trajectory."""
 
     task_description: str
     steps: list[TrajectoryStep] = field(default_factory=list)
@@ -69,10 +69,10 @@ class TrajectoryRecord:
 
 class TrajectoryCompressor:
     """
-    Compress raw trajectory logs thành structured TrajectoryRecord.
+    Compress raw execution logs into a structured TrajectoryRecord.
 
-    Lấy cảm hứng từ XSkill summarize_rollouts():
-    - Lọc bỏ noise (empty responses, repeated errors)
+    Inspired by XSkill rollout summarization:
+    - Filters out noise (empty responses, duplicate errors)
     - Extract key decision points
     - Summarize tool usage patterns
     - Calculate metrics (total_steps, tool_calls_count, error_count, duration)
@@ -80,7 +80,7 @@ class TrajectoryCompressor:
 
     def compress(self, trajectory: list[dict[str, Any]]) -> TrajectoryRecord:
         """
-        Compress a raw trajectory thành TrajectoryRecord.
+        Compress a raw trajectory into a TrajectoryRecord.
 
         Args:
             trajectory: List of step dicts, each with keys:
@@ -223,7 +223,7 @@ class TrajectoryCompressor:
 
     def to_training_format(self, record: TrajectoryRecord) -> dict[str, Any]:
         """
-        Convert TrajectoryRecord thành SFT training format.
+        Convert a TrajectoryRecord into SFT training format.
 
         Returns:
             {
@@ -356,7 +356,7 @@ class TrajectoryCompressor:
     def batch_compress(
         self, trajectories: list[list[dict[str, Any]]]
     ) -> list[TrajectoryRecord]:
-        """Compress nhiều trajectories cùng lúc.
+        """Batch-compress multiple trajectories.
 
         Args:
             trajectories: List of raw trajectory step lists.

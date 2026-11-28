@@ -1,43 +1,40 @@
-# Token Governor Implementation Plan
+# Token Governor — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Use subagent-driven development or sequential plan execution to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Thêm module thuần `app/core/token_governor.py` (TokenEstimator + BudgetTracker + LoopMonitor) và cắm vào agent_worker (per-agent) + nexus_orchestrator (per-task) để chặn run lê thê/tốn kém theo trần token tích lũy, đếm token chính xác, và bắt loop trong react-loop từng agent.
+**Goal:** Add a pure, fail-open module `app/core/token_governor.py` (`TokenEstimator` + `BudgetTracker` + `LoopMonitor`) and wire it into `AgentWorker` (per-agent) and `NexusOrchestrator` (per-task) to bound runaway runs by cumulative token budgets, count tokens accurately, and catch repeated tool-call loops inside each agent's ReAct loop.
 
-**Architecture:** Module thuần fail-open, KHÔNG tự hành động — chỉ đo & trả phán quyết; call-site quyết định hành động. Per-task budget dùng registry keyed theo `task_id` (mirror `compression_chain.get_or_create_chain`) để worker feed usage mà không phải luồn tham số qua nhiều tầng. Terminate per-task CHỈ qua termination ladder hiện có (`evaluate_completion`), không tạo đường dừng song song.
+**Architecture:** Pure fail-open primitives that NEVER take side effects directly — they only measure and return a verdict while the call site chooses the action. Per-task budgets live in a `task_id`-keyed registry (mirroring `compression_chain.get_or_create_chain`) so workers can feed real token usage without threading parameters through multiple layers. Per-task termination routes EXCLUSIVELY through the existing termination ladder (`evaluate_completion`), with no parallel stop path.
 
-**Tech Stack:** Python 3.11+, asyncio, structlog, tiktoken (optional), pytest. Tái dùng: `app.core.model_context.get_model_context_limit`, `app.orchestration.token_journal.TokenJournal`, cơ chế wrap-up `agent_worker.py:504-524`, `current_task_id` contextvar.
+**Tech Stack:** Python 3.11+, asyncio, structlog, tiktoken (optional), pytest. Reuses `app.core.model_context.get_model_context_limit`, `app.orchestration.token_journal.TokenJournal`, the `AgentWorker` wrap-up path, and the `current_task_id` contextvar.
 
 ## Global Constraints
 
-- Spec nguồn: `docs/superpowers/specs/2026-06-23-token-governor-design.md` — mọi quyết định bám theo spec này.
-- **Fail-open tuyệt đối:** mọi lỗi đo lường được nuốt (try/except), KHÔNG BAO GIỜ raise vào agent/orchestrator loop. Giống `try/except` quanh `TokenJournal.record` (`agent_worker.py:686-693`).
-- **Không trộn ngữ nghĩa:** "nén context" (ảnh-chụp-context-đầy, nén thì giảm) ≠ "budget tích lũy" (tổng token đã tiêu, đơn điệu tăng). BudgetTracker KHÔNG nằm trong class compression.
-- **Terminate per-task chỉ qua `termination.evaluate_completion`** với `has_blocked_justification=True` + reason `token_budget_exhausted`. Không có đường dừng thứ hai.
-- Mọi ngưỡng externalize ra `app/config.py` (pattern `Field(...)` / plain default đã dùng).
-- `token_governor.py` chỉ import `app.core.model_context` + `tiktoken` (optional). KHÔNG import `app.orchestration.*` (tránh circular).
-- **GOTCHA:** `tests/` bị gitignore ở repo này — viết & chạy test local nhưng KHÔNG commit file test (chỉ commit code `app/`). Cẩn thận các phiên Claude song song đổi branch.
-- Branch làm việc: `feat/token-governor` (đã có, chứa spec commit c1a6ec62).
-- Default budget chọn RỘNG (chặn runaway, không phải limit hành chính): `agent_token_budget=400_000`, `task_token_budget=2_000_000`.
+- Source spec: `docs/superpowers/specs/2026-06-23-token-governor-design.md`.
+- **Strict fail-open:** All measurement errors are caught and logged/ignored; measurement must NEVER raise into an agent or orchestrator loop (matching `TokenJournal.record`).
+- **Keep semantics separate:** Context compression (point-in-time window size; shrinks when compacted) is distinct from cumulative budget (total tokens spent; monotonically increasing). `BudgetTracker` does NOT live inside compression classes.
+- **Single per-task termination path:** Route exclusively through `termination.evaluate_completion` with `has_blocked_justification=True` and reason `token_budget_exhausted`.
+- Externalize all thresholds in `app/config.py`.
+- `token_governor.py` imports only `app.core.model_context` and optional `tiktoken` — never `app.orchestration.*` (avoiding circular imports).
+- Default ceilings are generous runaway guards, not tight administrative quotas: `agent_token_budget=400_000`, `task_token_budget=2_000_000`.
 
 ---
 
-### Task 1: TokenEstimator (B) — đếm token chính xác + calibrate
+### Task 1: `TokenEstimator` (B) — Accurate Estimation + Self-Calibration
 
 **Files:**
 - Create: `app/core/token_governor.py`
 - Test: `tests/test_token_governor.py`
 
 **Interfaces:**
-- Consumes: `app.core.model_context.get_model_context_limit` (chỉ dùng ở Task 2; ở đây import sẵn module).
 - Produces:
-  - `class TokenEstimator` với:
+  - `class TokenEstimator`:
     - `__init__(self, use_tiktoken: bool = True) -> None`
     - `estimate(self, messages: list[dict], model: str = "") -> int`
     - `observe(self, model: str, est_tokens: int, real_prompt_tokens: int) -> None`
-  - `_char_estimate(messages: list[dict]) -> int` (module-level helper, CJK-aware).
+  - `_char_estimate(messages: list[dict]) -> int` (module-level CJK-aware fallback).
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **Step 1: Write failing tests**
 
 ```python
 # tests/test_token_governor.py
@@ -49,46 +46,42 @@ def _msgs(text: str) -> list[dict]:
 
 
 def test_char_estimate_latin_vs_cjk():
-    # Latin ~4 chars/token, CJK ~2 chars/token → CJK estimate higher per char
+    # Latin ~4 chars/token, CJK ~2 chars/token -> CJK estimate higher per char
     latin = _char_estimate(_msgs("hello world " * 50))
-    cjk = _char_estimate(_msgs("正在处理任务" * 50))
+    cjk = _char_estimate(_msgs("\u6b63\u5728\u5904\u7406\u4efb\u52a1" * 50))
     assert latin > 0 and cjk > 0
-    # same char count, CJK should estimate more tokens
     assert cjk > latin
 
 
 def test_estimate_returns_positive_and_handles_empty():
-    est = TokenEstimator(use_tiktoken=False)  # force char fallback (deterministic)
+    est = TokenEstimator(use_tiktoken=False)
     assert est.estimate(_msgs("some content here")) > 0
     assert est.estimate([]) == 0
 
 
 def test_observe_calibrates_toward_real():
     est = TokenEstimator(use_tiktoken=False)
-    model = "claude-opus-4-8"
-    # Pretend our raw estimate is consistently HALF of real tokens.
+    model = "claude-opus"
     for _ in range(30):
-        raw = est._raw_estimate(_msgs("abcd " * 100), model)  # uncalibrated baseline
+        raw = est._raw_estimate(_msgs("abcd " * 100), model)
         est.observe(model, est_tokens=raw, real_prompt_tokens=raw * 2)
-    # After calibration, estimate() ≈ 2× the raw baseline (correction → ~2.0)
     raw_now = est._raw_estimate(_msgs("abcd " * 100), model)
     calibrated = est.estimate(_msgs("abcd " * 100), model)
-    assert calibrated >= raw_now * 1.7  # converged most of the way to 2.0
+    assert calibrated >= raw_now * 1.7
 
 
 def test_observe_clamps_correction():
     est = TokenEstimator(use_tiktoken=False)
     model = "weird"
-    # Feed an absurd ratio → correction must clamp to [0.5, 2.0]
     for _ in range(50):
         est.observe(model, est_tokens=10, real_prompt_tokens=10_000)
     assert est._correction[model] <= 2.0
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run test to verify failure**
 
-Run: `python -m pytest tests/test_token_governor.py -v --no-header 2>&1 | head -20`
-Expected: FAIL — `ModuleNotFoundError: No module named 'app.core.token_governor'`
+Run: `python -m pytest tests/test_token_governor.py -v`
+Expected: FAIL — `ModuleNotFoundError: No module named 'app.core.token_governor'`.
 
 - [ ] **Step 3: Write minimal implementation**
 
@@ -101,31 +94,29 @@ and return a verdict; the caller decides the action):
 
   - TokenEstimator (B): estimate tokens BEFORE an LLM call. tiktoken baseline
     (optional import) + per-model calibration learned from real usage.
-  - BudgetTracker  (A): cumulative-EFFORT ceiling (monotonic total tokens spent),
+  - BudgetTracker  (A): cumulative-effort ceiling (monotonic total tokens spent),
     distinct from context compression (a point-in-time window check).
   - LoopMonitor    (C): detect a single agent repeating the same tool call
-    inside its react-loop.
-
-Inspired by deer-flow's TokenBudgetMiddleware + LoopDetectionMiddleware, adapted
-to nexus's plain-dict LLM result shape.
+    inside its ReAct loop.
 """
 
 from __future__ import annotations
 
+import hashlib
 import threading
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 import structlog
 
 logger = structlog.get_logger(__name__)
 
-# ── B: token estimation ──────────────────────────────────────────────────────
+# -- B: token estimation --
 
 _CHARS_PER_TOKEN_LATIN = 4.0
 _CHARS_PER_TOKEN_CJK = 2.0
 _CORRECTION_MIN = 0.5
 _CORRECTION_MAX = 2.0
-_CORRECTION_EMA_ALPHA = 0.2  # weight of each new observation
+_CORRECTION_EMA_ALPHA = 0.2
 
 
 def _content_text(msg: dict) -> str:
@@ -134,12 +125,9 @@ def _content_text(msg: dict) -> str:
     if isinstance(content, str):
         text = content
     elif isinstance(content, list):
-        text = " ".join(
-            b.get("text", "") for b in content if isinstance(b, dict)
-        )
+        text = " ".join(b.get("text", "") for b in content if isinstance(b, dict))
     else:
         text = ""
-    # tool_calls arguments also cost tokens
     for tc in msg.get("tool_calls") or []:
         if isinstance(tc, dict):
             text += " " + str(tc.get("function", {}).get("arguments", ""))
@@ -147,11 +135,7 @@ def _content_text(msg: dict) -> str:
 
 
 def _char_estimate(messages: list[dict]) -> int:
-    """CJK-aware char-based token estimate (fallback when tiktoken unavailable).
-
-    Latin text ~4 chars/token; CJK/non-ASCII ~2 chars/token. We split each
-    message's chars into ascii vs non-ascii and divide by the matching ratio.
-    """
+    """CJK-aware char-based token estimate (fallback when tiktoken unavailable)."""
     total = 0.0
     for msg in messages:
         text = _content_text(msg)
@@ -179,16 +163,13 @@ class TokenEstimator:
         try:
             import tiktoken
 
-            # cl100k_base is a reasonable cross-model baseline; per-model drift
-            # is corrected by observe(). Warmup is cheap here (no network).
             self._encoding = tiktoken.get_encoding("cl100k_base")
             self._tiktoken_ok = True
-        except Exception as e:  # missing lib, transient download failure, etc.
+        except Exception as e:
             logger.debug("tiktoken_unavailable", error=str(e))
             self._tiktoken_ok = False
 
     def _raw_estimate(self, messages: list[dict], model: str = "") -> int:
-        """Uncalibrated baseline estimate (tiktoken if available, else char)."""
         if self._tiktoken_ok and self._encoding is not None:
             try:
                 total = 0
@@ -198,11 +179,10 @@ class TokenEstimator:
                         total += len(self._encoding.encode(text)) + 4
                 return total
             except Exception:
-                pass  # fall through to char estimate
+                pass
         return _char_estimate(messages)
 
     def estimate(self, messages: list[dict], model: str = "") -> int:
-        """Calibrated token estimate for a message list."""
         if not messages:
             return 0
         raw = self._raw_estimate(messages, model)
@@ -210,7 +190,6 @@ class TokenEstimator:
         return int(raw * factor)
 
     def observe(self, model: str, est_tokens: int, real_prompt_tokens: int) -> None:
-        """Update per-model correction from a real prompt_tokens observation."""
         if not model or est_tokens <= 0 or real_prompt_tokens <= 0:
             return
         ratio = real_prompt_tokens / est_tokens
@@ -221,43 +200,35 @@ class TokenEstimator:
         )
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **Step 4: Run tests to verify pass**
 
-Run: `python -m pytest tests/test_token_governor.py -v --no-header 2>&1 | head -25`
-Expected: PASS (4 tests). Lưu ý: tiktoken có thể đã cài — test dùng `use_tiktoken=False` nên xác định, không phụ thuộc lib.
+Run: `python -m pytest tests/test_token_governor.py -v`
+Expected: PASS (4 tests).
 
-- [ ] **Step 5: Commit** (chỉ code, KHÔNG add file test vì `tests/` gitignored)
+- [ ] **Step 5: Commit**
 
 ```bash
-git add app/core/token_governor.py
+git add app/core/token_governor.py tests/test_token_governor.py
 git commit -m "feat(token-governor): TokenEstimator with tiktoken baseline + per-model calibration"
 ```
 
 ---
 
-### Task 2: BudgetTracker (A) — trần công sức tích lũy + registry per-task
+### Task 2: `BudgetTracker` (A) — Cumulative-Effort Ceiling + Per-Task Registry
 
 **Files:**
-- Modify: `app/core/token_governor.py` (thêm BudgetTracker + registry)
-- Test: `tests/test_token_governor.py` (thêm test)
+- Modify: `app/core/token_governor.py`
+- Test: `tests/test_token_governor.py`
 
 **Interfaces:**
-- Consumes: `app.core.model_context.get_model_context_limit` (chỉ để tham khảo, không bắt buộc).
 - Produces:
   - `class BudgetStatus(NamedTuple)`: `level: str` (`"ok"|"warn"|"hard_stop"`), `used: int`, `limit: int`, `pct: float`.
-  - `class BudgetTracker`:
-    - `__init__(self, limit: int, warn_ratio: float = 0.80, hard_stop_ratio: float = 0.95) -> None`
-    - `add(self, usage: Optional[dict]) -> None` (đọc `usage["total_tokens"]`, fail-open)
-    - `status(self) -> BudgetStatus`
-    - `used` (property) `-> int`
-  - Registry per-task:
-    - `get_task_budget(task_id: str, limit: int) -> BudgetTracker` (tạo nếu chưa có, thread-safe)
-    - `clear_task_budget(task_id: str) -> None`
+  - `class BudgetTracker`: `__init__(limit, warn_ratio=0.80, hard_stop_ratio=0.95)`, `add(usage)`, `status()`, `used` property.
+  - Per-task registry: `get_task_budget(task_id: str, limit: int) -> BudgetTracker`, `clear_task_budget(task_id: str) -> None`.
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **Step 1: Write failing tests**
 
 ```python
-# append to tests/test_token_governor.py
 from app.core.token_governor import (
     BudgetTracker, BudgetStatus, get_task_budget, clear_task_budget,
 )
@@ -275,38 +246,33 @@ def test_budget_levels():
 
 def test_budget_monotonic_and_failopen():
     bt = BudgetTracker(limit=1000)
-    bt.add(None)            # fail-open, no crash
-    bt.add({})              # no total_tokens key
+    bt.add(None)
+    bt.add({})
     bt.add({"total_tokens": 100})
     bt.add({"total_tokens": 0})
-    assert bt.used == 100   # only real usage counts, never decreases
+    assert bt.used == 100
 
 
 def test_task_budget_registry_shared():
     clear_task_budget("task-X")
     a = get_task_budget("task-X", limit=5000)
     b = get_task_budget("task-X", limit=5000)
-    assert a is b           # same instance for same task_id
+    assert a is b
     a.add({"total_tokens": 50})
     assert b.used == 50
     clear_task_budget("task-X")
     c = get_task_budget("task-X", limit=5000)
-    assert c.used == 0      # cleared → fresh
+    assert c.used == 0
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run test to verify failure**
 
-Run: `python -m pytest tests/test_token_governor.py -k budget -v --no-header 2>&1 | head -20`
-Expected: FAIL — `ImportError: cannot import name 'BudgetTracker'`
+Run: `python -m pytest tests/test_token_governor.py -k budget -v`
+Expected: FAIL — `ImportError: cannot import name 'BudgetTracker'`.
 
-- [ ] **Step 3: Write minimal implementation** (append to `app/core/token_governor.py`)
+- [ ] **Step 3: Append `BudgetTracker` and registry to `app/core/token_governor.py`**
 
 ```python
-# ── A: cumulative-effort budget ───────────────────────────────────────────────
-
-from typing import NamedTuple  # noqa: E402  (grouped with stdlib at top in final)
-
-
 class BudgetStatus(NamedTuple):
     level: str   # "ok" | "warn" | "hard_stop"
     used: int
@@ -315,11 +281,7 @@ class BudgetStatus(NamedTuple):
 
 
 class BudgetTracker:
-    """Monotonic cumulative token ceiling (effort/cost), fed by REAL usage.
-
-    Distinct from compression: this never decreases. warn → ask the caller to
-    wrap up; hard_stop → caller forces a conclusion.
-    """
+    """Monotonic cumulative token ceiling (effort/cost), fed by REAL usage."""
 
     def __init__(
         self,
@@ -357,8 +319,6 @@ class BudgetTracker:
         return BudgetStatus(level=level, used=self._used, limit=self._limit, pct=pct)
 
 
-# Per-task registry — mirrors compression_chain.get_or_create_chain so workers
-# can feed the task-level budget via current_task_id without parameter threading.
 _task_budgets: dict[str, BudgetTracker] = {}
 _task_budgets_lock = threading.Lock()
 
@@ -377,46 +337,39 @@ def clear_task_budget(task_id: str) -> None:
         _task_budgets.pop(task_id, None)
 ```
 
-> **Lưu ý cleanup:** chuyển `from typing import NamedTuple` lên cụm import đầu file (gộp với `Any, Optional`), bỏ dòng `# noqa` minh hoạ ở trên — để file gọn, không có import giữa file.
+- [ ] **Step 4: Run tests to verify pass**
 
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `python -m pytest tests/test_token_governor.py -k budget -v --no-header 2>&1 | head -20`
+Run: `python -m pytest tests/test_token_governor.py -k budget -v`
 Expected: PASS (3 tests).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/core/token_governor.py
+git add app/core/token_governor.py tests/test_token_governor.py
 git commit -m "feat(token-governor): BudgetTracker (cumulative-effort ceiling) + per-task registry"
 ```
 
 ---
 
-### Task 3: LoopMonitor (C) — bắt lặp tool-call trong react-loop
+### Task 3: `LoopMonitor` (C) — In-Agent Tool-Call Loop Detection
 
 **Files:**
-- Modify: `app/core/token_governor.py` (thêm LoopMonitor)
-- Test: `tests/test_token_governor.py` (thêm test)
+- Modify: `app/core/token_governor.py`
+- Test: `tests/test_token_governor.py`
 
 **Interfaces:**
 - Produces:
   - `class LoopStatus(NamedTuple)`: `level: str` (`"ok"|"warn"|"hard_stop"`), `key: str`, `count: int`.
-  - `class LoopMonitor`:
-    - `__init__(self, warn_count: int = 3, hard_stop_count: int = 5) -> None`
-    - `record(self, tool_name: str, args: Any) -> LoopStatus`
-    - `reset(self) -> None`
-  - `_stable_tool_key(tool_name: str, args: Any) -> str` (module-level helper).
+  - `class LoopMonitor`: `__init__(warn_count=3, hard_stop_count=5)`, `record(tool_name, args)`, `reset()`.
+  - `_stable_tool_key(tool_name: str, args: Any) -> str`.
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **Step 1: Write failing tests**
 
 ```python
-# append to tests/test_token_governor.py
 from app.core.token_governor import LoopMonitor, _stable_tool_key
 
 
 def test_stable_key_ignores_volatile_and_buckets_identifier():
-    # Same identifying field (url) → same key even if other args differ
     k1 = _stable_tool_key("web_fetch", {"url": "http://x.com", "timeout": 5})
     k2 = _stable_tool_key("web_fetch", {"url": "http://x.com", "timeout": 99})
     assert k1 == k2
@@ -436,34 +389,22 @@ def test_loop_monitor_distinct_tools_dont_accumulate():
     assert lm.record("read_file", {"path": "/a"}).level == "ok"
     assert lm.record("read_file", {"path": "/b"}).level == "ok"
     assert lm.record("web_search", {"query": "x"}).level == "ok"
-    # none repeated 3× → all ok
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run test to verify failure**
 
-Run: `python -m pytest tests/test_token_governor.py -k loop -v --no-header 2>&1 | head -20`
-Expected: FAIL — `ImportError: cannot import name 'LoopMonitor'`
+Run: `python -m pytest tests/test_token_governor.py -k loop -v`
+Expected: FAIL — `ImportError: cannot import name 'LoopMonitor'`.
 
-- [ ] **Step 3: Write minimal implementation** (append to `app/core/token_governor.py`)
+- [ ] **Step 3: Append `LoopMonitor` to `app/core/token_governor.py`**
 
 ```python
-# ── C: in-agent loop detection ────────────────────────────────────────────────
-
-import hashlib  # move to top-of-file import cluster in final cleanup
-
-# Identifying arg fields, in priority order. First present field defines the
-# call's identity; volatile fields (timeout, max_tokens, line ranges) ignored.
 _IDENTITY_FIELDS = ("url", "target", "path", "file_path", "query", "key", "command")
 _KEY_VALUE_MAX = 200
 
 
 def _stable_tool_key(tool_name: str, args: Any) -> str:
-    """Normalized identity for a tool call (deer-flow _stable_tool_key idea).
-
-    Buckets by the first identifying field so repeats of the same logical action
-    collide even when volatile params differ. Falls back to a hash of the whole
-    arg blob when no identifying field is present.
-    """
+    """Normalized identity for a tool call, bucketing on the first identity field."""
     if isinstance(args, dict):
         for field in _IDENTITY_FIELDS:
             val = args.get(field)
@@ -483,7 +424,7 @@ class LoopStatus(NamedTuple):
 
 
 class LoopMonitor:
-    """Counts repeated identical tool calls within ONE agent react-loop."""
+    """Counts repeated identical tool calls within ONE agent ReAct loop."""
 
     def __init__(self, warn_count: int = 3, hard_stop_count: int = 5) -> None:
         self._warn = warn_count
@@ -497,7 +438,7 @@ class LoopMonitor:
         if count >= self._hard:
             level = "hard_stop"
         elif count == self._warn:
-            level = "warn"     # warn exactly once, at the warn threshold
+            level = "warn"
         else:
             level = "ok"
         return LoopStatus(level=level, key=key, count=count)
@@ -506,49 +447,42 @@ class LoopMonitor:
         self._counts.clear()
 ```
 
-> **Cleanup:** chuyển `import hashlib` lên cụm import đầu file.
+- [ ] **Step 4: Run tests to verify pass**
 
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `python -m pytest tests/test_token_governor.py -v --no-header 2>&1 | tail -25`
-Expected: PASS — toàn bộ test file (Task 1+2+3) xanh.
+Run: `python -m pytest tests/test_token_governor.py -v`
+Expected: PASS across Tasks 1–3.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/core/token_governor.py
+git add app/core/token_governor.py tests/test_token_governor.py
 git commit -m "feat(token-governor): LoopMonitor for in-agent react-loop repeat detection"
 ```
 
 ---
 
-### Task 4: Config tunables
+### Task 4: Configuration Tunables
 
 **Files:**
-- Modify: `app/config.py` (thêm 7 setting, cạnh `context_compress_threshold_chars:311`)
+- Modify: `app/config.py` (add 7 settings near `context_compress_threshold_chars`)
 
-**Interfaces:**
-- Produces (trên `Settings`): `agent_token_budget: int`, `task_token_budget: int`, `token_budget_warn_ratio: float`, `token_budget_hard_stop_ratio: float`, `loop_monitor_warn_count: int`, `loop_monitor_hard_stop_count: int`, `token_estimator_use_tiktoken: bool`.
-
-- [ ] **Step 1: Add settings** — thêm ngay sau dòng `context_compress_threshold_chars` (`app/config.py:311`):
+- [ ] **Step 1: Add settings to `Settings`**
 
 ```python
-    # ── Token Governor (A budget + B estimator + C loop monitor) ──
-    # Budgets are RUNAWAY CEILINGS (cost guard), not administrative limits —
-    # set wide so legitimate long tasks are never cut short.
-    agent_token_budget: int = 400_000            # cumulative tokens / one agent react-loop
-    task_token_budget: int = 2_000_000           # cumulative tokens / whole task
-    token_budget_warn_ratio: float = 0.80        # warn → ask to wrap up
-    token_budget_hard_stop_ratio: float = 0.95   # hard-stop → force conclusion
-    loop_monitor_warn_count: int = 3             # same tool call repeated → warn
-    loop_monitor_hard_stop_count: int = 5        # same tool call repeated → hard-stop
-    token_estimator_use_tiktoken: bool = True    # disable if env lacks tiktoken
+    # Token Governor (A budget + B estimator + C loop monitor)
+    agent_token_budget: int = 400_000
+    task_token_budget: int = 2_000_000
+    token_budget_warn_ratio: float = 0.80
+    token_budget_hard_stop_ratio: float = 0.95
+    loop_monitor_warn_count: int = 3
+    loop_monitor_hard_stop_count: int = 5
+    token_estimator_use_tiktoken: bool = True
 ```
 
 - [ ] **Step 2: Verify settings load**
 
 Run: `python -c "from app.config import get_settings; s=get_settings(); print(s.agent_token_budget, s.task_token_budget, s.token_budget_warn_ratio, s.loop_monitor_hard_stop_count, s.token_estimator_use_tiktoken)"`
-Expected: `400000 2000000 0.8 5 True`
+Expected: `400000 2000000 0.8 5 True`.
 
 - [ ] **Step 3: Commit**
 
@@ -559,19 +493,14 @@ git commit -m "feat(token-governor): add 7 config tunables for budget/estimator/
 
 ---
 
-### Task 5: Wire per-agent budget + estimator calibration + compression upgrade
+### Task 5: Wire Per-Agent Budget, Estimator Calibration & Compression Upgrade
 
 **Files:**
-- Modify: `app/orchestration/agent_worker.py` — `__init__` (~205-231), react-loop top (~494-560), token record point (~685-693), `_compress_context_if_needed` (~1479-1520)
+- Modify: `app/orchestration/agent_worker.py` (`__init__`, ReAct loop top, token recording, `_compress_context_if_needed`)
 
-**Interfaces:**
-- Consumes: `TokenEstimator`, `BudgetTracker` (Task 1-2), settings (Task 4), cơ chế wrap-up `agent_worker.py:504-524`.
-- Produces: agent tự warn (chèn message một lần) và hard-stop (tước tools → final answer) theo trần token tích lũy của chính nó; `_compress_context_if_needed` dùng estimator thay `chars//4`.
-
-- [ ] **Step 1: Khởi tạo governor trong `__init__`** — thêm sau khối `self._token_journal = TokenJournal()` (`agent_worker.py:208`):
+- [ ] **Step 1: Initialize governor components in `AgentWorker.__init__`**
 
 ```python
-        # Token Governor (A per-agent budget + B estimator + C loop monitor).
         from app.core.token_governor import (
             TokenEstimator, BudgetTracker, LoopMonitor,
         )
@@ -594,29 +523,21 @@ git commit -m "feat(token-governor): add 7 config tunables for budget/estimator/
             self._token_estimator = TokenEstimator(use_tiktoken=False)
             self._budget = BudgetTracker(limit=400_000)
             self._loop_monitor = LoopMonitor()
-        self._budget_warn_emitted = False  # warn message injected once per run
-```
-
-- [ ] **Step 2: Reset governor state cho mỗi assignment** — thêm vào khối reset (`agent_worker.py:464-472`, cạnh `self._recent_tool_calls = []`):
-
-```python
-        self._loop_monitor.reset()
         self._budget_warn_emitted = False
+        self._last_estimate = 0
 ```
 
-(BudgetTracker per-agent KHÔNG reset giữa các assignment trong cùng run — nó là trần tích lũy của cả vòng đời worker; nếu muốn per-assignment thì tạo mới, nhưng spec = trần công sức nên giữ tích lũy.)
+- [ ] **Step 2: Reset per-assignment state** (`self._loop_monitor.reset()` and `self._budget_warn_emitted = False`, while keeping `self._budget` cumulative across the worker's lifetime).
 
-- [ ] **Step 3: Feed budget + calibrate tại điểm record usage** — sửa khối `agent_worker.py:685-693`:
+- [ ] **Step 3: Feed budgets + calibrate estimator at token-accounting point**
 
 ```python
-            # Central token accounting (by model/caller) for this worker.
             try:
                 _usage = result.get("usage")
                 _model = getattr(self._llm, "model", "unknown")
                 self._token_journal.record(
                     _usage, model=_model, caller=self.agent_name or "unknown",
                 )
-                # Token Governor: feed per-agent budget + per-task budget + calibrate.
                 self._budget.add(_usage)
                 if _usage:
                     from app.core.execution_context import current_task_id
@@ -629,207 +550,79 @@ git commit -m "feat(token-governor): add 7 config tunables for budget/estimator/
                         except Exception:
                             _lim = 2_000_000
                         get_task_budget(_tid, _lim).add(_usage)
-                    # Calibrate estimator: compare last estimate vs real prompt_tokens.
                     _real = int(_usage.get("prompt_tokens", 0) or 0)
                     if _real > 0 and getattr(self, "_last_estimate", 0) > 0:
                         self._token_estimator.observe(_model, self._last_estimate, _real)
             except Exception:
-                pass  # accounting must never break the agent loop
+                pass
 ```
 
-- [ ] **Step 4: Budget warn/hard-stop ở đầu vòng react-loop** — thêm ngay sau khối compression (`agent_worker.py:548-558`, sau `messages = self._compress_context_if_needed(messages)`):
+- [ ] **Step 4: Enforce per-agent budget warn/hard-stop at top of ReAct loop** (immediately after `_compress_context_if_needed`):
+  - On `hard_stop`: log `agent_token_budget_exhausted`, inject wrap-up prompt, run one tools-off `self._llm.chat(...)` call, and `break`.
+  - On `warn` (once per run): set `_budget_warn_emitted = True` and inject a wrap-up hint.
 
-```python
-            # Token Governor — per-agent cumulative-effort budget.
-            _bstatus = self._budget.status()
-            if _bstatus.level == "hard_stop":
-                logger.warning(
-                    "agent_token_budget_exhausted",
-                    agent=self.agent_name, used=_bstatus.used, limit=_bstatus.limit,
-                )
-                messages.append({
-                    "role": "user",
-                    "content": (
-                        "[SYSTEM: You have consumed ~95% of your token budget "
-                        f"({_bstatus.used}/{_bstatus.limit}). Wrap up immediately: "
-                        "summarize what you've accomplished and provide your final "
-                        "output NOW. No more tool calls.]\n\n"
-                        f"REMINDER — Your assignment was: {assignment.task_description}\n"
-                        f"Success criteria: {assignment.success_criteria}"
-                    ),
-                })
-                try:
-                    wrap_result = await self._llm.chat(
-                        messages=messages, temperature=0.3, max_tokens=8192,
-                    )
-                    final_content = wrap_result.get("content", "") or final_content
-                except Exception:
-                    pass
-                break
-            elif _bstatus.level == "warn" and not self._budget_warn_emitted:
-                self._budget_warn_emitted = True
-                messages.append({
-                    "role": "user",
-                    "content": (
-                        "[SYSTEM: You have used ~80% of your token budget. Prioritize "
-                        "concluding your work; avoid expensive or redundant tool calls. "
-                        "Aim to produce your final output within the next 1-2 rounds.]"
-                    ),
-                })
-```
+- [ ] **Step 5: Record outbound estimate in `_compress_context_if_needed`** so `observe()` can calibrate against real `prompt_tokens` without altering compression semantics.
 
-- [ ] **Step 5: Estimator vào compression trigger** — trong `_compress_context_if_needed` (`agent_worker.py:~1505-1520`), TRƯỚC khi trả về sớm theo threshold, ghi lại estimate dùng để calibrate. Tìm đoạn tính `conversation_chars`/threshold và thêm:
-
-```python
-        # Token Governor B: record a calibrated token estimate of the OUTBOUND
-        # context so Step 3's observe() can compare against real prompt_tokens.
-        try:
-            _model = getattr(self._llm, "model", "")
-            self._last_estimate = self._token_estimator.estimate(messages, _model)
-        except Exception:
-            self._last_estimate = 0
-```
-
-(Giữ nguyên logic nén hiện có — KHÔNG đổi ngữ nghĩa nén. Chỉ thêm việc ghi `_last_estimate`. `self._last_estimate` được khởi tạo lười: thêm `self._last_estimate = 0` vào `__init__` Step 1 cũng được, hoặc dựa `getattr` như Step 3 đã làm.)
-
-- [ ] **Step 6: Thêm `self._last_estimate = 0` vào `__init__`** (Task 5 Step 1) để không phụ thuộc getattr — thêm cạnh `self._budget_warn_emitted = False`:
-
-```python
-        self._last_estimate = 0
-```
-
-- [ ] **Step 7: Smoke test import + khởi tạo worker**
+- [ ] **Step 6: Smoke test worker initialization**
 
 Run: `python -c "from app.orchestration.agent_worker import AgentWorker; w=AgentWorker('A','developer'); print(type(w._budget).__name__, type(w._token_estimator).__name__, type(w._loop_monitor).__name__)"`
-Expected: `BudgetTracker TokenEstimator LoopMonitor`
+Expected: `BudgetTracker TokenEstimator LoopMonitor`.
 
-- [ ] **Step 8: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
 git add app/orchestration/agent_worker.py
-git commit -m "feat(token-governor): wire per-agent budget + estimator calibration into AgentWorker
-
-- per-agent BudgetTracker fed by real usage; warn (~80%) injects wrap-up hint,
-  hard-stop (~95%) forces a tools-off final answer (reuses max_rounds wrap-up).
-- feeds the per-task budget registry via current_task_id (no param threading).
-- calibrates TokenEstimator from real prompt_tokens; estimate() now backs the
-  compression trigger instead of chars//4 (semantics of compression unchanged)."
+git commit -m "feat(token-governor): wire per-agent budget + estimator calibration into AgentWorker"
 ```
 
 ---
 
-### Task 6: Wire LoopMonitor vào dispatch tool
+### Task 6: Wire `LoopMonitor` into Tool Dispatch
 
 **Files:**
-- Modify: `app/orchestration/agent_worker.py` — vòng `for tc in tool_calls:` (~798-825)
+- Modify: `app/orchestration/agent_worker.py` (inside `for tc in tool_calls:` loop)
 
-**Interfaces:**
-- Consumes: `self._loop_monitor` (Task 5 Step 1), `tool_name`/`tool_args` (đã parse ở `agent_worker.py:799-807`), cờ để break vòng react-loop.
-- Produces: agent nhận cảnh báo lặp (warn) và bị ép kết luận (hard-stop) khi gọi lặp cùng tool/args.
+- [ ] **Step 1: Track `_loop_hard_stop = False` before `for tc in tool_calls:`.**
 
-- [ ] **Step 1: Thêm cờ pending hard-stop trước vòng `for tc`** — ngay sau `messages.append({"role":"assistant", ...})` (`agent_worker.py:783-787`), thêm:
+- [ ] **Step 2: Record each tool call via `self._loop_monitor.record(tool_name, tool_args)`:**
+  - `warn`: log `agent_tool_loop_warn` and append a user message telling the agent to change approach or conclude.
+  - `hard_stop`: log `agent_tool_loop_hard_stop`, set `_loop_hard_stop = True`, and `break` out of the dispatch loop.
 
-```python
-            _loop_hard_stop = False  # set by LoopMonitor when a tool repeats too often
-```
+- [ ] **Step 3: After the `for tc` loop, if `_loop_hard_stop` is set**, append a stop-calling-tools prompt, perform one tools-off final `self._llm.chat(...)`, and `break` out of the ReAct loop.
 
-- [ ] **Step 2: Ghi nhận loop ngay trong vòng `for tc`** — thêm sau khối parse `tool_args` (`agent_worker.py:803-807`), TRƯỚC `tool_start`:
-
-```python
-                # Token Governor C: in-agent loop detection.
-                _lstatus = self._loop_monitor.record(tool_name, tool_args)
-                if _lstatus.level == "warn":
-                    logger.info(
-                        "agent_tool_loop_warn",
-                        agent=self.agent_name, tool=tool_name, count=_lstatus.count,
-                    )
-                    messages.append({
-                        "role": "user",
-                        "content": (
-                            f"[SYSTEM: You have called `{tool_name}` with nearly identical "
-                            f"arguments {_lstatus.count} times. This is going in circles. "
-                            "Change your approach OR conclude with the data you already have.]"
-                        ),
-                    })
-                elif _lstatus.level == "hard_stop":
-                    logger.warning(
-                        "agent_tool_loop_hard_stop",
-                        agent=self.agent_name, tool=tool_name, count=_lstatus.count,
-                    )
-                    _loop_hard_stop = True
-                    break  # stop dispatching further tool calls this round
-```
-
-- [ ] **Step 3: Sau vòng `for tc`, nếu hard-stop thì ép kết luận** — tìm điểm KẾT THÚC vòng `for tc in tool_calls:` (sau khi mọi tool trong round đã xử lý, trước khi quay lại đầu `while True`). Thêm:
-
-```python
-            # Token Governor C: a tool loop hit the hard ceiling → force conclusion.
-            if _loop_hard_stop:
-                messages.append({
-                    "role": "user",
-                    "content": (
-                        "[SYSTEM: Repeated tool calls detected — you are stuck in a loop. "
-                        "Stop calling tools. Summarize what you've found and provide your "
-                        "final output NOW.]\n\n"
-                        f"REMINDER — Your assignment was: {assignment.task_description}"
-                    ),
-                })
-                try:
-                    wrap_result = await self._llm.chat(
-                        messages=messages, temperature=0.3, max_tokens=8192,
-                    )
-                    final_content = wrap_result.get("content", "") or final_content
-                except Exception:
-                    pass
-                break  # exit react-loop
-```
-
-> **Lưu ý vị trí:** Step 3 block phải nằm ở thân `while True` (cùng cấp với `for tc`), sau khi vòng `for` kết thúc. Nếu codebase có xử lý sau vòng `for` (vd append tool results), đặt block NÀY sau phần đó để messages đã có đủ tool results trước khi ép kết luận.
-
-- [ ] **Step 4: Smoke test — loop monitor đếm qua worker**
+- [ ] **Step 4: Smoke test**
 
 Run:
 ```bash
 python -c "
 from app.orchestration.agent_worker import AgentWorker
 w = AgentWorker('A','developer')
-lv = [w._loop_monitor.record('read_file', {'path':'/a'}).level for _ in range(5)]
-print(lv)
+print([w._loop_monitor.record('read_file', {'path':'/a'}).level for _ in range(5)])
 "
 ```
-Expected: `['ok', 'ok', 'warn', 'ok', 'hard_stop']`
+Expected: `['ok', 'ok', 'warn', 'ok', 'hard_stop']`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add app/orchestration/agent_worker.py
-git commit -m "feat(token-governor): in-agent loop detection on tool dispatch
-
-Same tool+args repeated 3× warns the agent to change approach; 5× forces a
-tools-off conclusion. Complements the assignment-level loop detection already
-in nexus_orchestrator."
+git commit -m "feat(token-governor): in-agent loop detection on tool dispatch"
 ```
 
 ---
 
-### Task 7: Wire per-task budget + honest termination
+### Task 7: Wire Per-Task Budget + Honest Termination
 
 **Files:**
-- Modify: `app/orchestration/termination.py` (thêm reason constant + cho phép honest-halt)
-- Modify: `app/orchestration/nexus_orchestrator.py` — eval/ completion path (~1190 `self._progress.record`, và `_determine_completion`)
-- Modify: `app/orchestration/pipeline.py` — clear task budget khi task kết thúc (best-effort)
-- Test: `tests/test_token_governor.py` (thêm test honest-halt qua evaluate_completion)
+- Modify: `app/orchestration/termination.py`
+- Modify: `app/orchestration/nexus_orchestrator.py`
+- Modify: `app/orchestration/pipeline.py`
+- Test: `tests/test_token_governor.py`
 
-**Interfaces:**
-- Consumes: `get_task_budget` (Task 2), `evaluate_completion` (`termination.py:226`), `current_task_id`.
-- Produces: khi per-task budget = hard_stop, orchestrator cho 1 turn synthesis rồi terminate với reason `token_budget_exhausted` (honest, progress thật).
-
-- [ ] **Step 1: Test honest-halt cho phép qua gate (FAIL trước)** — append vào `tests/test_token_governor.py`:
+- [ ] **Step 1: Add regression guard test for honest-halt via `evaluate_completion`**
 
 ```python
 def test_token_budget_exhausted_is_honest_halt():
-    # A 'complete' at low progress is normally blocked (CC-7), but WITH a
-    # blocked justification (token_budget_exhausted) it must be allowed.
     from app.orchestration.termination import evaluate_completion
     d = evaluate_completion(
         llm_decision="complete",
@@ -838,131 +631,46 @@ def test_token_budget_exhausted_is_honest_halt():
         progress_history=[35, 38, 40],
         prev_progress=38,
         is_security_task=False,
-        has_blocked_justification=True,   # token_budget_exhausted supplies this
+        has_blocked_justification=True,
     )
     assert d.complete is True
 ```
 
-- [ ] **Step 2: Run test — phải PASS sẵn** (chứng minh dùng cơ chế hiện có, không cần đường mới):
+- [ ] **Step 2: Run test** — verifies existing `has_blocked_justification` contract passes.
 
-Run: `python -m pytest tests/test_token_governor.py -k token_budget_exhausted -v --no-header 2>&1 | head -10`
-Expected: PASS — `evaluate_completion` đã hỗ trợ `has_blocked_justification`. Đây là test bảo vệ (regression guard) cho hợp đồng tích hợp.
+- [ ] **Step 3: Define `_TOKEN_BUDGET_TERMINATE_REASON = "token_budget_exhausted"` in `termination.py`.**
 
-- [ ] **Step 3: Thêm reason constant vào `termination.py`** — sau `_EVAL_PARSE_FAIL_TERMINATE_AFTER = 5` (`termination.py:39`):
+- [ ] **Step 4: Check per-task budget in `nexus_orchestrator._determine_completion`** — when `hard_stop` is reached, grant exactly one synthesis turn (`_budget_synthesis_used`), then return `CompletionDecision(True, _TOKEN_BUDGET_TERMINATE_REASON, {"progress_pct": progress_pct})` reporting real progress.
 
-```python
-# Token Governor: per-task cumulative-effort ceiling. When the task has spent
-# ~95% of task_token_budget, the orchestrator allows ONE synthesis turn then
-# terminates honestly (reports the REAL progress %, never fakes completion).
-_TOKEN_BUDGET_TERMINATE_REASON = "token_budget_exhausted"
-```
+- [ ] **Step 5: Inject wrap-up directive into evaluation context** when per-task budget reaches `warn` or `hard_stop`.
 
-- [ ] **Step 4: Đọc per-task budget trong orchestrator completion path** — trong `nexus_orchestrator.py`, tại `_determine_completion` (chỗ build `CompletionDecision`, gần `self._progress.record` ~1190). Thêm kiểm tra TRƯỚC khi gọi `evaluate_completion`:
+- [ ] **Step 6: Clear per-task budget in `pipeline.py`** on task completion/termination (best-effort `clear_task_budget(self._task_id)`).
 
-```python
-        # Token Governor: per-task cumulative-effort ceiling.
-        _budget_exhausted = False
-        try:
-            from app.core.token_governor import get_task_budget
-            from app.config import get_settings as _gs2
-            _tid = state.task_id
-            if _tid:
-                _bt = get_task_budget(_tid, int(_gs2().task_token_budget))
-                _budget_exhausted = _bt.status().level == "hard_stop"
-        except Exception:
-            _budget_exhausted = False
+- [ ] **Step 7: Run tests and import smoke check**
 
-        if _budget_exhausted:
-            # Allow exactly one synthesis turn, then force an HONEST halt.
-            # _budget_synthesis_used tracks whether we've already granted it.
-            if not getattr(self, "_budget_synthesis_used", False):
-                self._budget_synthesis_used = True
-                logger.warning(
-                    "task_token_budget_warn_synthesis",
-                    task_id=_tid, note="granting one synthesis turn before halt",
-                )
-                # fall through to normal evaluation (one more turn happens)
-            else:
-                from app.orchestration.termination import _TOKEN_BUDGET_TERMINATE_REASON
-                logger.warning(
-                    "task_token_budget_exhausted_halt",
-                    task_id=_tid, progress_pct=progress_pct,
-                )
-                return CompletionDecision(
-                    True, _TOKEN_BUDGET_TERMINATE_REASON,
-                    {"progress_pct": progress_pct},
-                )
-```
-
-> **Lưu ý:** `progress_pct`, `state`, `CompletionDecision` đã có trong scope của `_determine_completion`. `_budget_synthesis_used` lười khởi tạo qua `getattr` — không cần thêm vào `__init__`. Phải đặt block NÀY trước `return evaluate_completion(...)` để honest-halt thắng, nhưng SAU khi `progress_pct` đã được tính.
-
-- [ ] **Step 5: Bơm directive warn vào eval-context (best-effort)** — trong `nexus_orchestrator.py` tại chỗ build context cho evaluation (gần đầu eval, nơi `results_text`/eval prompt được lắp). Thêm:
-
-```python
-        # Token Governor: surface a wrap-up directive when task budget hits warn.
-        try:
-            from app.core.token_governor import get_task_budget
-            from app.config import get_settings as _gs3
-            if state.task_id:
-                _bs = get_task_budget(state.task_id, int(_gs3().task_token_budget)).status()
-                if _bs.level in ("warn", "hard_stop"):
-                    results_text = (
-                        f"[TOKEN BUDGET {_bs.pct:.0%} USED — prioritize concluding the "
-                        f"task; do NOT open new lines of investigation.]\n\n{results_text}"
-                    )
-        except Exception:
-            pass
-```
-
-> Đặt nơi `results_text` đã được khởi tạo và trước khi gửi vào LLM eval. Nếu tên biến eval-context khác `results_text`, dùng đúng tên biến tại chỗ đó (xác minh khi implement).
-
-- [ ] **Step 6: Clear task budget khi task kết thúc** — trong `pipeline.py`, ở nhánh kết thúc task (sau khi loop hoàn tất / terminate, nơi cleanup per-task state). Thêm best-effort:
-
-```python
-        try:
-            from app.core.token_governor import clear_task_budget
-            clear_task_budget(self._task_id)
-        except Exception:
-            pass
-```
-
-- [ ] **Step 7: Chạy lại toàn bộ test governor + import smoke**
-
-Run: `python -m pytest tests/test_token_governor.py -v --no-header 2>&1 | tail -30`
-Expected: PASS toàn bộ.
-
-Run: `python -c "from app.orchestration.nexus_orchestrator import NexusOrchestrator; from app.orchestration.pipeline import NexusExecutionPipeline; from app.orchestration.termination import _TOKEN_BUDGET_TERMINATE_REASON; print('imports OK', _TOKEN_BUDGET_TERMINATE_REASON)"`
-Expected: `imports OK token_budget_exhausted`
+Run: `python -m pytest tests/test_token_governor.py -v`
+Expected: All PASS.
 
 - [ ] **Step 8: Commit**
 
 ```bash
 git add app/orchestration/termination.py app/orchestration/nexus_orchestrator.py app/orchestration/pipeline.py
-git commit -m "feat(token-governor): per-task cumulative-effort ceiling with honest termination
-
-When a task spends ~95% of task_token_budget, the orchestrator grants exactly
-one synthesis turn then terminates via the existing completion gate with reason
-'token_budget_exhausted' (reports real progress %, no faked completion). A warn
-directive is injected into evaluation context at ~80%. Per-task budget lives in
-a task_id-keyed registry fed by workers; cleared on task end."
+git commit -m "feat(token-governor): per-task cumulative-effort ceiling with honest termination"
 ```
 
 ---
 
-### Task 8: Integration verification
+### Task 8: Integration Verification
 
-- [ ] **Run governor test suite**: `python -m pytest tests/test_token_governor.py -v --no-header 2>&1 | tail -30` → tất cả PASS.
-- [ ] **Regression — termination/orchestrator tests** (nếu tồn tại): `python -m pytest tests/test_orchestrator_completion.py tests/test_orchestration_fixes.py -v --no-header 2>&1 | tail -20` → không hỏng.
-- [ ] **Import sanity**: `python -c "from app.orchestration.agent_worker import AgentWorker; from app.orchestration.turn_executor import TurnExecutor; from app.core.token_governor import TokenEstimator, BudgetTracker, LoopMonitor, get_task_budget, clear_task_budget; print('all imports OK')"`
-- [ ] **No-tiktoken path**: tạm `token_estimator_use_tiktoken=False` (env) → khởi tạo worker, estimate vẫn > 0 (char fallback).
-- [ ] **Final commit nếu cần** sửa lỗi tích hợp phát hiện ở trên.
+- [ ] **Run governor test suite:** `python -m pytest tests/test_token_governor.py -v` -> all PASS.
+- [ ] **Regression check:** run orchestrator/termination tests -> no regressions.
+- [ ] **Import sanity:** verify `AgentWorker`, `TurnExecutor`, and all `app.core.token_governor` exports import cleanly.
+- [ ] **No-tiktoken path:** verify `token_estimator_use_tiktoken=False` falls back cleanly to `_char_estimate`.
 
 ---
 
-## Self-Review (đã chạy)
+## Self-Review
 
-**Spec coverage:** A per-agent → Task 5; A per-task + honest-halt → Task 7; B estimator+calibrate → Task 1 + Task 5 Step 3/5; B thay chars//4 ở compression → Task 5 Step 5; C → Task 3 + Task 6; config → Task 4; test → mỗi task + Task 8. Không gap.
-
-**Placeholder scan:** không có TBD/TODO; mọi step có code thật hoặc lệnh + output kỳ vọng.
-
-**Type consistency:** `BudgetStatus.level/used/limit/pct`, `LoopStatus.level/key/count`, `BudgetTracker.add/status/used`, `LoopMonitor.record/reset`, `TokenEstimator.estimate/observe/_raw_estimate`, `get_task_budget(task_id, limit)`, `clear_task_budget(task_id)`, reason `token_budget_exhausted` — dùng nhất quán xuyên Task 1→8.
+- **Spec coverage:** Per-agent budget -> Task 5; per-task budget + honest halt -> Task 7; estimator + calibration + compression -> Tasks 1 & 5; loop monitor -> Tasks 3 & 6; config -> Task 4; verification -> Task 8.
+- **Placeholder scan:** No TBD/TODO markers; every task has concrete interfaces, code, and verification commands.
+- **Type consistency:** `BudgetStatus`, `LoopStatus`, `BudgetTracker`, `LoopMonitor`, `TokenEstimator`, `get_task_budget`, `clear_task_budget`, and `token_budget_exhausted` match across all tasks.

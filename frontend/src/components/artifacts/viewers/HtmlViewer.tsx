@@ -40,7 +40,10 @@ export function HtmlViewer({ filePath, taskId }: HtmlViewerProps) {
   }, [filePath, taskId]);
 
   useEffect(() => {
-    loadContent();
+    const timer = setTimeout(() => {
+      void loadContent();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadContent]);
 
   if (error) {

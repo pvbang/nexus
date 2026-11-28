@@ -22,13 +22,18 @@ settings = get_settings()
 
 REFRESH_TOKEN_EXPIRE_DAYS = 7
 
-# Auth is enabled when ADMIN_PASSWORD is set (non-empty).
-# Also enabled if JWT_SECRET_KEY is changed from default (backward compat).
-AUTH_ENABLED = (
-    bool(settings.admin_password)
-    or bool(settings.admin_password_hash)
-    or settings.jwt_secret_key != "change-me-jwt-secret"
-)
+def is_auth_enabled() -> bool:
+    """Evaluate whether JWT authentication is enabled from current settings."""
+    current = get_settings()
+    return (
+        bool(current.admin_password)
+        or bool(current.admin_password_hash)
+        or current.jwt_secret_key != "change-me-jwt-secret"
+    )
+
+
+# Backward-compatible module constant evaluated at import time.
+AUTH_ENABLED = is_auth_enabled()
 
 _security = HTTPBearer(auto_error=False)
 
@@ -64,22 +69,29 @@ def create_access_token(
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
-def verify_token(token: str) -> Optional[dict]:
+def verify_token(token: str, *, expected_type: str = "access") -> Optional[dict]:
     """Verify and decode a JWT token.
 
     Args:
         token: Raw JWT string.
+        expected_type: Required token type claim (defaults to ``"access"`` so
+            refresh tokens cannot be replayed as access tokens).
 
     Returns:
-        Decoded payload dict, or None if invalid/expired.
+        Decoded payload dict, or None if invalid/expired/wrong type.
     """
     try:
+        current = get_settings()
         payload: dict = jwt.decode(
             token,
-            settings.jwt_secret_key,
-            algorithms=[settings.jwt_algorithm],
+            current.jwt_secret_key,
+            algorithms=[current.jwt_algorithm],
         )
-        if payload.get("ver", 0) != settings.jwt_token_version:
+        token_type = payload.get("type")
+        if expected_type and token_type and token_type != expected_type:
+            logger.debug("token_type_mismatch", expected=expected_type, actual=token_type)
+            return None
+        if payload.get("ver", 0) != current.jwt_token_version:
             logger.debug("token_version_mismatch", token_ver=payload.get("ver"))
             return None
         return payload
@@ -221,25 +233,20 @@ async def get_optional_user(
     return payload.get("sub", "default_user")
 
 
-def get_ws_user(websocket: WebSocket) -> str:
-    """Extract user_id from WebSocket query params.
-
-    WebSocket auth approaches:
-    1. Query param: ``ws://host/ws/chat/123?token=xxx``
-    2. Protocol header (Sec-WebSocket-Protocol) — not implemented yet.
+def get_ws_user(websocket: WebSocket) -> Optional[str]:
+    """Extract authenticated user_id from WebSocket query params.
 
     Returns:
-        user_id from token, or ``"default_user"`` when auth disabled
-        or no valid token found.
+        user_id from token, ``"default_user"`` when auth is disabled,
+        or ``None`` when auth is enabled and no valid access token is provided.
     """
-    if not AUTH_ENABLED:
+    if not is_auth_enabled():
         return "default_user"
 
-    # Try query param
     token = websocket.query_params.get("token")
     if token:
         payload = verify_token(token)
         if payload:
-            return payload.get("sub", "default_user")
+            return payload.get("sub") or None
 
-    return "default_user"
+    return None

@@ -1600,7 +1600,7 @@ class TaskRunner:
         RELIABILITY FIX: Retries up to 3 times on transient DB errors.
         This is the MOST CRITICAL persist operation — if it fails, the user's
         response is permanently lost from conversation history. Frontend shows
-        "Phản hồi trước đó không được lưu lại" error on next page load.
+        "Previous response was not saved" error on next page load.
         """
         from app.core.dependencies import _session_factory
         from app.models.database import ConversationMessageModel

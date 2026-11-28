@@ -2,7 +2,7 @@
 Nexus - Case Management System.
 
 Provides structured lifecycle management for intelligence/security cases
-following Vietnamese law enforcement procedures (A05/Cục B).
+following structured incident response and investigation procedures.
 
 Case lifecycle: OPEN → ACTIVE → REVIEW → CLOSED/ESCALATED/ARCHIVED
 """
@@ -35,15 +35,15 @@ class CaseStatus(str, Enum):
 
 class CasePriority(str, Enum):
     """Case priority levels aligned with Vietnamese law enforcement."""
-    CRITICAL = "critical"       # Khẩn cấp — requires immediate action
-    HIGH = "high"               # Quan trọng — 24-hour response
-    MEDIUM = "medium"           # Bình thường — standard processing
-    LOW = "low"                 # Theo dõi — monitoring only
-    INFORMATIONAL = "info"      # Tham khảo — reference only
+    CRITICAL = "critical"       # Urgent — requires immediate action
+    HIGH = "high"               # Important — 24-hour response
+    MEDIUM = "medium"           # Standard processing
+    LOW = "low"                 # Monitoring only
+    INFORMATIONAL = "info"      # Reference only
 
 
 class CaseType(str, Enum):
-    """Case categories for A05/Cục B operations."""
+    """Case categories for security operations."""
     CYBER_INTRUSION = "cyber_intrusion"
     DATA_BREACH = "data_breach"
     MALWARE_INCIDENT = "malware_incident"
@@ -108,7 +108,7 @@ class Case:
     case_type: CaseType = CaseType.CYBER_INTRUSION
     status: CaseStatus = CaseStatus.DRAFT
     priority: CasePriority = CasePriority.MEDIUM
-    classification: str = "MẬT"
+    classification: str = "CONFIDENTIAL"
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     created_by: str = ""
     assigned_to: List[str] = field(default_factory=list)
@@ -139,7 +139,7 @@ class CaseManager:
         description: str,
         case_type: CaseType,
         priority: CasePriority = CasePriority.MEDIUM,
-        classification: str = "MẬT",
+        classification: str = "CONFIDENTIAL",
         created_by: str = "system",
         legal_authority: str = "",
         targets: Optional[List[str]] = None,

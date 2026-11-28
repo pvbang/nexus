@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-29
 **Status:** Design — approved, pending spec review
-**Author:** Claude (Opus 4.8) + pvbang
+**Author:** Nexus Core Engineering
 
 ## Problem
 

@@ -208,7 +208,7 @@ export function HistoricalDebateView({ events }: HistoricalDebateViewProps) {
         items.push({
           type: 'message',
           data: {
-            id: String(evt.sequence || evt.id || Math.random()),
+            id: String(evt.sequence || evt.id || `debate-msg-${items.length}`),
             agentName: evtStr(evt, 'agent_name') || String(data.agent_name || 'Agent'),
             content,
             turn,
@@ -228,7 +228,7 @@ export function HistoricalDebateView({ events }: HistoricalDebateViewProps) {
         items.push({
           type: 'message',
           data: {
-            id: String(evt.sequence || Math.random()),
+            id: String(evt.sequence || `moderator-${items.length}`),
             agentName: 'Moderator',
             content: content || String(data.action || 'intervention'),
             turn: Number(evt.turn || data.turn || 0),

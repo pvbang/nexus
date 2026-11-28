@@ -23,7 +23,7 @@ from app.mcp.tool_registry import registry
 
 logger = structlog.get_logger(__name__)
 
-# Workspace cho agents tạo/sửa files — consistent via env var
+# Workspace root where agents create/modify files — configured via env var
 WORKSPACE_DIR = Path(os.environ.get("WORKSPACE_DIR", "workspace_data"))
 WORKSPACE_DIR.mkdir(exist_ok=True)
 
@@ -81,7 +81,7 @@ def _resolve_workspace_by_discovery() -> Path | None:
 
     # Discover all valid task dirs, sorted by modification time (newest first)
     # Task dirs can be 8-char hash (e.g., "90065691") OR descriptive names
-    # (e.g., "Mục tiêu: đạt được remote code..."). Accept ANY subdirectory
+    # (e.g., "Objective: achieve remote code..."). Accept ANY subdirectory
     # that has _context/ or _work/ inside it.
     candidates: list[tuple[float, Path]] = []
     try:
@@ -414,7 +414,7 @@ def _try_project_root_read(raw_path: str) -> Path | None:
 
 
 async def handle_read_file(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Đọc file từ workspace với path traversal protection, line numbers, và pagination."""
+    """Read a workspace file with path-traversal protection, line numbers, and pagination."""
     raw_path = params.get("path", "")
     offset = params.get("offset", 1)
     limit = params.get("limit", 500)
@@ -630,7 +630,7 @@ def _format_size(size_bytes: int) -> str:
 
 
 async def handle_write_file(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Ghi file vào workspace với path traversal protection, multiple write modes, và atomic write."""
+    """Write a workspace file with path-traversal protection, multiple write modes, and atomic writes."""
     rel_path = params.get("path", "output.txt")
     content = params.get("content", "")
     mode = params.get("mode", "overwrite")
@@ -1179,7 +1179,7 @@ def _build_flat_output(entries: list[dict[str, Any]], include_metadata: bool) ->
 
 
 async def handle_delete_file(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Xóa file/thư mục trong workspace với path traversal protection."""
+    """Delete a file or directory in the workspace with path-traversal protection."""
     raw_path = params.get("path", "")
     ws = get_task_workspace()
 
@@ -1202,7 +1202,7 @@ async def handle_delete_file(params: dict[str, Any], **kwargs: Any) -> dict[str,
 
 
 async def handle_create_directory(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Tạo thư mục trong workspace (task-scoped)."""
+    """Create a directory inside the task-scoped workspace."""
     raw_path = params.get("path", "new_dir")
     ws = get_task_workspace()
     path_verdict = check_path_safety(raw_path, str(WORKSPACE_DIR))

@@ -19,6 +19,25 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [authEnabled, setAuthEnabled] = useState<boolean | null>(null)
 
+  async function handleDevLogin() {
+    // Dev mode: generate token without password
+    try {
+      const res = await fetch('/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'dev_user' }),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setTokens(data.access_token, data.refresh_token ?? null, data.user_id)
+        navigate('/chat', { replace: true })
+      }
+    } catch {
+      // Silently fail — user can still use the app without auth in dev mode
+      navigate('/chat', { replace: true })
+    }
+  }
+
   // Check auth status on mount
   useEffect(() => {
     const checkAuth = async () => {
@@ -42,28 +61,9 @@ export function LoginPage() {
       navigate('/chat', { replace: true })
       return
     }
-    checkAuth()
+    void checkAuth()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  async function handleDevLogin() {
-    // Dev mode: generate token without password
-    try {
-      const res = await fetch('/api/v1/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: 'dev_user' }),
-      })
-      if (res.ok) {
-        const data = await res.json()
-        setTokens(data.access_token, data.refresh_token ?? null, data.user_id)
-        navigate('/chat', { replace: true })
-      }
-    } catch {
-      // Silently fail — user can still use the app without auth in dev mode
-      navigate('/chat', { replace: true })
-    }
-  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()

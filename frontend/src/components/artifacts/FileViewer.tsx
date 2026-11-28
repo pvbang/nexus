@@ -72,27 +72,31 @@ export function FileViewer({ filePath, taskId, className, outlineMode }: FileVie
   // Fetch file metadata
   useEffect(() => {
     let cancelled = false;
-    setIsLoadingMeta(true);
-    setError(null);
-    setMeta(null);
-    setContent(null);
-    setHasMore(false);
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      setIsLoadingMeta(true);
+      setError(null);
+      setMeta(null);
+      setContent(null);
+      setHasMore(false);
 
-    fetchFileMeta(filePath, taskId)
-      .then((fileMeta) => {
-        if (cancelled) return;
-        setMeta(fileMeta);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Failed to load file metadata');
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingMeta(false);
-      });
+      fetchFileMeta(filePath, taskId)
+        .then((fileMeta) => {
+          if (cancelled) return;
+          setMeta(fileMeta);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setError(err instanceof Error ? err.message : 'Failed to load file metadata');
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoadingMeta(false);
+        });
+    }, 0);
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [filePath, taskId]);
 
@@ -111,24 +115,28 @@ export function FileViewer({ filePath, taskId, className, outlineMode }: FileVie
     if (meta.size >= VIRTUAL_VIEWER_THRESHOLD && !(outlineMode && meta.preview_type === 'markdown')) return;
 
     let cancelled = false;
-    setIsLoadingContent(true);
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      setIsLoadingContent(true);
 
-    fetchFileChunk({ path: filePath, task_id: taskId })
-      .then((res) => {
-        if (cancelled) return;
-        setContent(res.content);
-        setHasMore(res.has_more);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Failed to load file content');
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingContent(false);
-      });
+      fetchFileChunk({ path: filePath, task_id: taskId })
+        .then((res) => {
+          if (cancelled) return;
+          setContent(res.content);
+          setHasMore(res.has_more);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setError(err instanceof Error ? err.message : 'Failed to load file content');
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoadingContent(false);
+        });
+    }, 0);
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [meta, filePath, taskId, outlineMode]);
 

@@ -26,7 +26,7 @@ _TOOL_MODULES = [
     "app.mcp.tools.web",               # web_search, web_search_news, web_search_academic, fetch_url
     "app.mcp.tools.http_request",
     "app.mcp.tools.filesystem",
-    "app.mcp.tools.file_edit",      # edit_file, apply_edits (surgical editing) - ưu tiên sử dụng
+    "app.mcp.tools.file_edit",      # edit_file, apply_edits (surgical editing) — preferred
     "app.mcp.tools.search_patch",
     "app.mcp.tools.terminal",
     "app.mcp.tools.browser",

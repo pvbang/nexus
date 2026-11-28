@@ -515,16 +515,16 @@ Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>"
 
 - [ ] **Step 1: Reproduce the radar-task XML-invoke leak through the boundary**
 
-Run this end-to-end check (UTF-8 for the Vietnamese content):
+Run this end-to-end check:
 
 ```bash
 PYTHONIOENCODING=utf-8 python -c "
 import json
 from app.services.toolcall_recovery import recover_tool_calls
-leak = '''Tôi viết deliverable chính NGAY.
+leak = '''I will write the main deliverable NOW.
 <invoke name=\"write_file\">
 <parameter name=\"path\">report/c_uas_design.md</parameter>
-<parameter name=\"content\"># Báo cáo
+<parameter name=\"content\"># Report
 SNR@1km = +13.85 dB
 \`\`\`python
 budget = 1

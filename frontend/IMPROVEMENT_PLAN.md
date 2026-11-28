@@ -1,241 +1,222 @@
-# BÁO CÁO ĐÁNH GIÁ & KẾ HOẠCH CẢI THIỆN WEBUI
+# Web UI Assessment & Improvement Plan
 
-## Tổng Quan
+## Overview
 
-Frontend Nexus sử dụng React 19 + Vite 6 + TypeScript 5.7 + Zustand 5 + Tailwind 3.4. Đây là một ứng dụng production-grade với kiến trúc mature phục vụ AI agent orchestration (SSE, WebSocket, polling). Ước tính ~8,000-10,000 LOC.
+The Nexus frontend uses React 19 + Vite 6 + TypeScript 5.7 + Zustand 5 + Tailwind CSS. It is a production-grade single-page application built for real-time AI agent orchestration (SSE, WebSocket, and polling).
 
 ---
 
-## I. ĐÁNH GIÁ HIỆN TẠI
+## I. Current Assessment
 
-### A. Điểm Mạnh (Giữ nguyên)
+### A. Strengths (Preserve)
 
-1. **Kiến trúc phân tách tốt**: API layer, stores, hooks, components tách biệt rõ ràng
-2. **Real-time resilience**: Dual WebSocket + SSE streaming + DB-first polling fallback + missed event replay + F5 recovery
-3. **Code splitting tốt**: 17 lazy-loaded routes với route-specific loading skeletons
-4. **Type safety**: Strict TypeScript, comprehensive type definitions
-5. **State management**: Zustand clean patterns — selectors, batch updates, throttled flush, LRU eviction (MAX_CACHED_SESSIONS=20)
-6. **Performance cơ bản**: Virtual list (@tanstack/react-virtual), adaptive throttling, batched store updates
-7. **Accessibility cơ bản**: SkipLink, VisuallyHidden, useFocusTrap, useAnnounce, ARIA live regions
-8. **Theme system**: CSS variables + 4 presets + custom accent color generation
-9. **Plugin system**: Slot-based UI injection + dynamic route registration
-10. **i18n**: Type-safe Vietnamese + English
-11. **Error handling multi-layer**: AppErrorBoundary, route ErrorBoundary, PluginErrorBoundary, toast notifications
-12. **Auth mature**: JWT refresh dedup, cross-tab sync, proactive refresh scheduling
-13. **Design system documented**: DESIGN.md chi tiết với typography, elevation, spacing
+1. **Clear layered architecture**: API layer, stores, hooks, and components are cleanly separated.
+2. **Real-time resilience**: Dual WebSocket + SSE streaming, DB-first polling fallback, missed-event replay, and F5 refresh recovery.
+3. **Code splitting**: 17 lazy-loaded routes with route-specific loading skeletons.
+4. **Type safety**: Strict TypeScript with comprehensive domain type definitions.
+5. **State management**: Clean Zustand patterns — selectors, batched updates, throttled flushing, and LRU eviction (`MAX_CACHED_SESSIONS = 20`).
+6. **Baseline performance**: Virtualized lists (`@tanstack/react-virtual`), adaptive throttling, and batched store updates.
+7. **Baseline accessibility**: `SkipLink`, `VisuallyHidden`, `useFocusTrap`, `useAnnounce`, and ARIA live regions.
+8. **Theme system**: CSS custom properties, 4 presets, and custom accent color generation.
+9. **Plugin system**: Slot-based UI injection and dynamic route registration.
+10. **Multi-layer error handling**: `AppErrorBoundary`, route `ErrorBoundary`, `PluginErrorBoundary`, and toast notifications.
+11. **Mature authentication**: JWT refresh deduplication, cross-tab sync, and proactive refresh scheduling.
+12. **Documented design system**: Detailed `DESIGN.md` covering typography, elevation, and spacing.
 
-### B. Vấn Đề Cần Cải Thiện
+### B. Areas for Improvement
 
-#### B1. Kiến Trúc & Cấu Trúc Code (Critical)
+#### B1. Architecture & Code Structure (Critical)
 
-| # | Vấn đề | Mức độ | Chi tiết |
-|---|--------|--------|----------|
-| 1 | App.tsx quá lớn (659 lines) | 🔴 High | Chứa navigation, routing, auth guard, keyboard shortcuts, system health check, global components — tất cả trong 1 file |
-| 2 | stream.ts quá lớn (1259 lines) | 🔴 High | Switch statement khổng lồ với ~50 event case — khó maintain, khó test |
-| 3 | processStore.ts (1017 lines) | 🟡 Medium | Store complexity quá cao, nên tách thành composable slices |
-| 4 | Thiếu barrel exports | 🟡 Medium | hooks/ không có index.ts, imports không nhất quán |
+| # | Issue | Severity | Details |
+|---|-------|----------|---------|
+| 1 | `App.tsx` too large (659 lines) | High | Combines navigation, routing, auth guard, keyboard shortcuts, system health check, and global providers in one file |
+| 2 | `stream.ts` too large (1,259 lines) | High | Massive switch statement (~50 event cases) — hard to maintain and unit test |
+| 3 | `processStore.ts` (1,017 lines) | Medium | High store complexity; should be split into composable slices |
+| 4 | Missing barrel exports | Medium | `hooks/` lacks `index.ts`; inconsistent import paths |
 
 #### B2. Styling & Design System (High Impact)
 
-| # | Vấn đề | Mức độ | Chi tiết |
-|---|--------|--------|----------|
-| 5 | Hardcoded colors | 🔴 High | App.tsx dùng inline `dark:bg-[#0f0f17]`, `dark:text-[#a0a0b8]` thay vì CSS variables |
-| 6 | Mixed styling approaches | 🔴 High | CSS variables (index.css) + Tailwind utilities + inline hex colors — KHÔNG nhất quán |
-| 7 | Design tokens chưa centralized | 🟡 Medium | Tailwind config define colors nhưng nhiều component bypass dùng hardcoded values |
-| 8 | Responsive chưa đầy đủ | 🟡 Medium | DESIGN.md define responsive breakpoints nhưng implementation chưa cover hết |
+| # | Issue | Severity | Details |
+|---|-------|----------|---------|
+| 5 | Hardcoded colors | High | Inline `dark:bg-[#0f0f17]`, `dark:text-[#a0a0b8]` instead of CSS variables |
+| 6 | Mixed styling approaches | High | CSS variables (`index.css`), Tailwind utilities, and inline hex colors mixed inconsistently |
+| 7 | Uncentralized design tokens | Medium | Tailwind config defines tokens, but many components bypass them with raw values |
+| 8 | Incomplete responsive coverage | Medium | `DESIGN.md` defines responsive breakpoints not yet enforced on every page |
 
 #### B3. Performance (Medium)
 
-| # | Vấn đề | Mức độ | Chi tiết |
-|---|--------|--------|----------|
-| 9 | executionStore O(n) scan | 🟡 Medium | `applyEventToList` scan toàn bộ existing events mỗi lần thêm — nên dùng Map/Set |
-| 10 | Thiếu React.memo | 🟡 Medium | Navigation items, sidebar items — re-render không cần thiết |
-| 11 | VirtualMessageList đơn giản | 🟡 Medium | Chưa handle dynamic height well — message lengths vary wildly |
-| 12 | Adaptive flush lag | 🟢 Low | HIGH_FLUSH_MS=400ms users có thể notice delay trên execution timeline |
+| # | Issue | Severity | Details |
+|---|-------|----------|---------|
+| 9 | `executionStore` O(n) scan | Medium | `applyEventToList` linearly scans existing events on each append — should use Map/Set indexing |
+| 10 | Missing `React.memo` | Medium | Navigation and sidebar items re-render unnecessarily |
+| 11 | Basic `VirtualMessageList` | Medium | Dynamic height estimation needs tuning for highly variable message lengths |
+| 12 | Adaptive flush latency | Low | `HIGH_FLUSH_MS = 400ms` can feel sluggish on dense execution timelines |
 
 #### B4. Accessibility (Medium)
 
-| # | Vấn đề | Mức độ | Chi tiết |
-|---|--------|--------|----------|
-| 13 | More dropdown thiếu ARIA | 🟡 Medium | Không có `aria-expanded`, `aria-haspopup` |
-| 14 | Mobile menu thiếu roles | 🟡 Medium | Thiếu `role="menu"`, `aria-label` |
-| 15 | Navigation thiếu aria-current | 🟡 Medium | Active items thiếu `aria-current="page"` |
-| 16 | Color contrast chưa verified | 🟡 Medium | Purple-tinted shadows + light text có thể fail WCAG AA |
+| # | Issue | Severity | Details |
+|---|-------|----------|---------|
+| 13 | Dropdown missing ARIA | Medium | Missing `aria-expanded` and `aria-haspopup` on overflow menus |
+| 14 | Mobile menu missing roles | Medium | Missing `role="menu"` and `aria-label` |
+| 15 | Navigation missing `aria-current` | Medium | Active nav items lack `aria-current="page"` |
+| 16 | Unverified color contrast | Medium | Purple-tinted shadows and muted light text require WCAG AA contrast verification |
 
-#### B5. Code Quality (Low-Medium)
+#### B5. Code Quality (Low–Medium)
 
-| # | Vấn đề | Mức độ | Chi tiết |
-|---|--------|--------|----------|
-| 17 | `any` types bypass | 🟡 Medium | Nhiều `(event as any)` trong stream.ts |
-| 18 | localStorage fragmentation | 🟡 Medium | Stores dùng trực tiếp localStorage lẫn với `src/lib/storage.ts` |
-| 19 | eslint-disable scattered | 🟢 Low | Nhiều `eslint-disable-next-line react-hooks/exhaustive-deps` — potential stale closures |
-| 20 | Magic strings | 🟢 Low | Event types scattered — nên dùng const enum |
-| 21 | window pollution | 🟢 Low | `(window as any).__tokenRefreshTimer` — nên dùng module variable |
-| 22 | No unit tests | 🟡 Medium | Vitest configured nhưng không có test files |
+| # | Issue | Severity | Details |
+|---|-------|----------|---------|
+| 17 | `any` type bypasses | Medium | Frequent `(event as any)` casts in `stream.ts` |
+| 18 | Fragmented `localStorage` usage | Medium | Some stores access `localStorage` directly instead of `src/lib/storage.ts` |
+| 19 | Scattered `eslint-disable` comments | Low | Several `react-hooks/exhaustive-deps` suppressions risk stale closures |
+| 20 | Magic strings | Low | Event type strings should be centralized constants/unions |
+| 21 | `window` global pollution | Low | `(window as any).__tokenRefreshTimer` should be a module-scoped variable |
+| 22 | Low unit test coverage | Medium | Vitest configured; core stores and hooks need thorough unit tests |
 
-#### B6. UX Improvements Cần Thiết
+#### B6. UX Polish
 
-| # | Vấn đề | Mức độ | Chi tiết |
-|---|--------|--------|----------|
-| 23 | Loading states chưa polish | 🟡 Medium | PageSkeletons tốt nhưng inline loading indicators không consistent |
-| 24 | Error states chưa friendly | 🟡 Medium | Technical errors hiển thị trực tiếp — cần human-friendly messages |
-| 25 | Empty states chưa đủ | 🟢 Low | EmptyState component có nhưng chưa dùng ở tất cả nơi cần |
-| 26 | Animations chưa tối ưu | 🟢 Low | Nhiều animations defined nhưng `prefers-reduced-motion` chưa respect đầy đủ |
-| 27 | Mobile experience | 🟡 Medium | Desktop-first, mobile UX cần review |
+| # | Issue | Severity | Details |
+|---|-------|----------|---------|
+| 23 | Inconsistent inline loading states | Medium | Page skeletons exist, but inline spinners vary across views |
+| 24 | Raw technical error messages | Medium | Map low-level errors to clear user-facing copy |
+| 25 | Incomplete empty states | Low | Apply `EmptyState` consistently across all lists and tables |
+| 26 | Reduced-motion coverage | Low | Respect `prefers-reduced-motion` across all keyframe animations |
+| 27 | Mobile experience | Medium | Desktop-first layout; audit touch targets and mobile navigation |
 
 ---
 
-## II. KẾ HOẠCH CẢI THIỆN
+## II. Improvement Plan
 
-### Phase 1: Refactoring Cấu Trúc (Ưu tiên cao nhất)
+### Phase 1: Structural Refactoring (Highest Priority)
 
-**Mục tiêu**: Giảm file size, tăng maintainability, không thay đổi behavior
+**Goal**: Reduce file sizes and improve maintainability without altering behavior.
 
-#### 1.1 Tách App.tsx (~659 lines → 5-6 files nhỏ)
-
-- `src/router/routes.tsx` — Route definitions + lazy imports
-- `src/router/AppRouter.tsx` — Router component + Suspense
+#### 1.1 Split `App.tsx` (~659 lines → 5–7 focused modules)
+- `src/router/routes.tsx` — Route definitions and lazy imports
+- `src/router/AppRouter.tsx` — Router component and `Suspense` boundaries
 - `src/router/AuthGuard.tsx` — Authentication redirect logic
 - `src/components/layout/Navigation.tsx` — Sidebar navigation
-- `src/components/layout/GlobalProviders.tsx` — Top-level providers + global components
-- `src/hooks/useSystemHealth.ts` — System health polling logic
-- `src/hooks/useGlobalShortcuts.ts` — Keyboard shortcuts
+- `src/components/layout/GlobalProviders.tsx` — Top-level providers and global overlays
+- `src/hooks/useSystemHealth.ts` — System health polling
+- `src/hooks/useGlobalShortcuts.ts` — Keyboard shortcut registration
 
-#### 1.2 Tách stream.ts (~1259 lines → modular handlers)
-
-- `src/api/stream/index.ts` — Main orchestrator
-- `src/api/stream/types.ts` — Event types enum + interfaces
-- `src/api/stream/connection.ts` — SSE connection management + retry
+#### 1.2 Split `stream.ts` (~1,259 lines → modular handlers)
+- `src/api/stream/index.ts` — Main stream coordinator
+- `src/api/stream/types.ts` — Discriminated event types and interfaces
+- `src/api/stream/connection.ts` — SSE lifecycle and retry logic
 - `src/api/stream/handlers/chat.ts` — Chat event handlers
-- `src/api/stream/handlers/process.ts` — Process/orchestration handlers
-- `src/api/stream/handlers/execution.ts` — Execution event handlers
+- `src/api/stream/handlers/process.ts` — Orchestration/process handlers
+- `src/api/stream/handlers/execution.ts` — Execution timeline handlers
 - `src/api/stream/handlers/project.ts` — Project builder handlers
 
-#### 1.3 Tách processStore.ts (~1017 lines)
-
+#### 1.3 Split `processStore.ts` (~1,017 lines)
 - `src/stores/process/types.ts` — Type definitions
 - `src/stores/process/actions.ts` — Action creators
 - `src/stores/process/selectors.ts` — Memoized selectors
-- `src/stores/process/index.ts` — Main store (slim)
+- `src/stores/process/index.ts` — Slim store composition
 
-### Phase 2: Styling Consistency (High Impact UX)
+### Phase 2: Styling Consistency (High UX Impact)
 
-**Mục tiêu**: Thống nhất design system, loại bỏ hardcoded values
+**Goal**: Unify the design system and eliminate hardcoded hex values.
 
 #### 2.1 Design Token Migration
-
-- Audit tất cả hardcoded hex colors → map sang Tailwind/CSS variable
-- Tạo `src/styles/tokens.ts` export design tokens for JS usage
-- Replace inline `dark:bg-[#xxx]` với semantic classes
+- Audit hardcoded hex colors and map them to Tailwind/CSS variables.
+- Export JS-accessible design tokens in `src/styles/tokens.ts`.
+- Replace inline `dark:bg-[#xxx]` classes with semantic surface/text tokens.
 
 #### 2.2 Component Style Audit
-
-- Đảm bảo mọi component dùng Tailwind classes reference CSS variables
-- Tạo consistent spacing scale (không mix px/rem/tailwind)
-- Kiểm tra dark mode coverage trên tất cả components
+- Ensure every component uses Tailwind classes backed by CSS custom properties.
+- Enforce a consistent spacing scale without ad-hoc pixel overrides.
+- Verify dark mode contrast across all pages.
 
 #### 2.3 Responsive Polish
-
-- Review mobile breakpoints cho tất cả pages
-- Test navigation collapse behavior
-- Đảm bảo touch targets ≥ 44px trên mobile
+- Audit mobile breakpoints across all views.
+- Verify sidebar collapse behavior.
+- Ensure interactive touch targets meet `>= 44px` on mobile.
 
 ### Phase 3: Performance Optimization
 
-**Mục tiêu**: Giảm re-renders, tối ưu memory
+**Goal**: Minimize unnecessary re-renders and reduce memory overhead.
 
 #### 3.1 Memoization
+- Wrap navigation and list-row components in `React.memo`.
+- Memoize derived values with `useMemo`.
+- Use `useShallow` selectors for multi-field Zustand subscriptions.
 
-- Wrap navigation items trong `React.memo`
-- Add `useMemo` cho computed values trong stores
-- Implement `useShallow` selector cho Zustand stores nơi cần
+#### 3.2 `executionStore` Optimization
+- Replace linear scans with Map-based deduplication.
+- Index events by `eventId` and `sequence`.
 
-#### 3.2 executionStore Optimization
-
-- Replace linear scan với Map-based deduplication
-- Pre-index events by `eventId` + `sequence`
-
-#### 3.3 VirtualMessageList Enhancement
-
-- Dynamic height estimation
-- Smooth scroll-to-bottom behavior
-- Sticky date separators
+#### 3.3 `VirtualMessageList` Enhancement
+- Improve dynamic row height measurement.
+- Smooth auto-scroll and stick-to-bottom handling.
+- Sticky date separators.
 
 ### Phase 4: Accessibility & UX Polish
 
-**Mục tiêu**: WCAG AA compliance
+**Goal**: Achieve WCAG AA compliance.
 
 #### 4.1 ARIA Fixes
-
-- Add `aria-expanded`, `aria-haspopup` cho dropdowns
-- Add `role="menu"`, `role="menuitem"` cho navigation menus
-- Add `aria-current="page"` cho active nav items
-- Verify focus management in modals
+- Add `aria-expanded` and `aria-haspopup` to dropdown triggers.
+- Add `role="menu"` and `role="menuitem"` to navigation menus.
+- Add `aria-current="page"` to active navigation links.
+- Verify focus trapping and restoration in modals.
 
 #### 4.2 Color Contrast Audit
-
-- Run WCAG contrast checker trên tất cả text/background combinations
-- Fix any failing combinations (đặc biệt purple shadows + light text)
+- Check all foreground/background combinations against WCAG AA ratios.
+- Adjust muted text and accent-tinted surfaces where contrast is borderline.
 
 #### 4.3 Motion & Animation
-
-- Add `@media (prefers-reduced-motion: reduce)` cho tất cả animations
-- Ensure no content depends solely on animation to be understood
+- Honor `@media (prefers-reduced-motion: reduce)` across all transitions.
+- Ensure no critical state is conveyed by motion alone.
 
 #### 4.4 UX Improvements
-
-- Consistent loading indicators across all async operations
-- Human-friendly error messages (map technical errors → user messages)
-- EmptyState component usage ở mọi list/grid khi empty
-- Mobile navigation optimization
+- Standardize inline loading indicators.
+- Map technical exceptions to concise, actionable error messages.
+- Use `EmptyState` across all empty lists and grids.
+- Optimize mobile navigation drawer ergonomics.
 
 ### Phase 5: Code Quality & Testing
 
-**Mục tiêu**: Type safety, test coverage, maintainability
+**Goal**: Strengthen type safety, test coverage, and long-term maintainability.
 
 #### 5.1 Type Safety
-
-- Replace `any` casts trong stream.ts với proper discriminated unions
-- Create event type map: `Record<EventType, EventPayload>`
-- Add runtime validation cho API responses (zod hoặc manual guards)
+- Replace `any` casts in `stream.ts` with discriminated unions.
+- Maintain a typed event map: `Record<EventType, EventPayload>`.
+- Validate external API payloads at module boundaries.
 
 #### 5.2 Barrel Exports
+- Add `src/hooks/index.ts` and `src/stores/index.ts`.
+- Standardize internal import paths.
 
-- Add `src/hooks/index.ts`
-- Add `src/stores/index.ts`
-- Standardize import paths
+#### 5.3 `localStorage` Consolidation
+- Route all persistence through `src/lib/storage.ts`.
+- Remove direct `window.localStorage` calls inside stores.
 
-#### 5.3 localStorage Consolidation
-
-- Migrate ALL localStorage usage qua `src/lib/storage.ts`
-- Remove direct localStorage calls trong stores
-
-#### 5.4 Unit Tests (Minimum Coverage)
-
-- Test critical hooks: useResilientChat, useTaskPolling
-- Test store logic: sessionStore, processStore
-- Test utilities: formatDate, generateId, debounce
+#### 5.4 Unit Tests
+- Cover critical hooks (`useResilientChat`, `useTaskPolling`).
+- Cover store reducers and persistence (`sessionStore`, `processStore`, `executionStore`).
+- Cover shared utilities (`formatDate`, `generateId`, `debounce`).
 
 ---
 
-## III. PRIORITY MATRIX
+## III. Priority Matrix
 
 | Phase | Impact | Effort | Timeline |
 |-------|--------|--------|----------|
-| Phase 1: Refactoring | 🔴 High (maintainability) | Medium (2-3 days) | Tuần 1 |
-| Phase 2: Styling | 🔴 High (UX) | Medium (2 days) | Tuần 1-2 |
-| Phase 3: Performance | 🟡 Medium | Low-Medium (1-2 days) | Tuần 2 |
-| Phase 4: Accessibility | 🟡 Medium | Low (1 day) | Tuần 2 |
-| Phase 5: Code Quality | 🟢 Low-Medium | High (3-4 days) | Tuần 3 |
+| Phase 1: Refactoring | High (maintainability) | Medium (2–3 days) | Week 1 |
+| Phase 2: Styling | High (UX) | Medium (2 days) | Weeks 1–2 |
+| Phase 3: Performance | Medium | Low–Medium (1–2 days) | Week 2 |
+| Phase 4: Accessibility | Medium | Low (1 day) | Week 2 |
+| Phase 5: Code Quality | Low–Medium | High (3–4 days) | Week 3 |
 
 ---
 
-## IV. KẾT LUẬN
+## IV. Conclusion
 
-Frontend Nexus đã ở mức **tốt** cho một dự án AI agent platform phức tạp. Tech stack hiện đại, patterns đúng chuẩn. Vấn đề chính là:
+The Nexus frontend already has a solid foundation for a complex multi-agent orchestration platform. The primary technical debt items are:
 
-1. **Một số file quá lớn** — cần refactor thành modules nhỏ hơn
-2. **Styling không nhất quán** — hardcoded colors vs design system
-3. **Thiếu tests** — rủi ro regression khi refactor
+1. **Oversized files** — decompose monoliths into focused modules.
+2. **Styling inconsistency** — replace ad-hoc hex values with centralized design tokens.
+3. **Test coverage** — expand Vitest coverage to guard refactoring work.
 
-**Khuyến nghị**: Bắt đầu từ Phase 1 (Refactoring) vì nó tạo nền tảng cho tất cả cải thiện khác mà không ảnh hưởng đến user-facing behavior.
+**Recommendation**: Execute Phase 1 first to establish clean module boundaries without changing user-facing behavior.

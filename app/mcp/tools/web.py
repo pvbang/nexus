@@ -399,7 +399,7 @@ async def handle_web_search_medical(params: dict[str, Any], **kwargs: Any) -> di
 
 
 async def handle_fetch_url(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Fetch nội dung từ URL (web scraping) với SSRF protection."""
+    """Fetch content from a URL (web scraping) with SSRF protection."""
     url = params.get("url", "")
     if not url:
         return {"success": False, "output": "No URL", "data": None, "artifacts": []}

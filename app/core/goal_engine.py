@@ -1,18 +1,18 @@
 """
 Nexus - Autonomous Goal-Directed Engine.
 
-Transforms agent from "bảo gì làm nấy" → "tự biết cần làm gì, tự kiểm tra,
-tự sửa lỗi, tự phát hiện vấn đề mới, đào sâu đến tận cốt lõi".
+Transforms agents from reactive executors into proactive, self-verifying problem solvers
+that self-correct, detect emerging issues, and investigate root causes.
 
 Core behaviors:
-1. GoalDecomposer: Tự tách task thành sub-goals ON-THE-FLY (không chỉ trước khi bắt đầu)
-2. ResultVerifier: Sau MỖI action → verify result → nếu sai → analyze → fix → retry
-3. DiscoveryTracker: Gặp vấn đề/thông tin mới → dừng lại → evaluate impact
-4. CausalChainBuilder: Tìm mối liên hệ giữa các vấn đề → suy luận ra vấn đề mới
-5. CompletionChecker: Kiểm tra thực sự hoàn thành chưa — không dừng sớm
+1. GoalDecomposer: Decomposes tasks into sub-goals dynamically on the fly
+2. ResultVerifier: Verifies every action result and analyzes/fixes/retries failures
+3. DiscoveryTracker: Pauses to assess impact when unexpected findings emerge
+4. CausalChainBuilder: Connects causal relationships to infer deeper issues
+5. CompletionChecker: Verifies genuine completion to prevent premature termination
 
-Design: Cung cấp prompt injections và runtime logic, KHÔNG replace
-execution loop mà ENHANCE nó.
+Design: Provides prompt injections and runtime checks to ENHANCE
+the execution loop without replacing it.
 """
 
 from __future__ import annotations

@@ -32,7 +32,7 @@ services:
       APP_SECRET_KEY: ${APP_SECRET_KEY}
 
       # Database (internal network)
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-mekongai}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mekongai_nexus}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-nexus}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nexus}
 
       # Redis
       REDIS_URL: redis://redis:6379/0
@@ -130,7 +130,7 @@ services:
       OPENCLAW_HOOKS_INBOUND_URL: http://nexus:8000/api/v1/openclaw/inbound
       OPENCLAW_HOOKS_INTERNAL_SECRET: ${OPENCLAW_INTERNAL_SECRET}
 
-      # LLM credentials — dùng model dự án thay vì default openai/gpt-5.4
+      # LLM credentials — use configured project models instead of external defaults
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
@@ -180,17 +180,17 @@ services:
     image: pgvector/pgvector:pg16
     container_name: nexus-postgres
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-mekongai_nexus}
-      POSTGRES_USER: ${POSTGRES_USER:-mekongai}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-nexus}
+      POSTGRES_USER: ${POSTGRES_USER:-nexus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     ports:
-      # Bind localhost only — tránh external services kết nối vào
+      # Bind localhost only — prevent external services from connecting directly
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mekongai} -d ${POSTGRES_DB:-mekongai_nexus}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexus} -d ${POSTGRES_DB:-nexus}"]
       interval: 10s
       timeout: 5s
       retries: 5

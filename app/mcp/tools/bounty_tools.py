@@ -803,7 +803,7 @@ async def _handle_submit_bounty(params: dict[str, Any], **kw: Any) -> str:
         f"  Bounty: {bounty_url}\n"
         f"  PR: {pr_url}\n"
         f"  Wallet ({wallet_type}): {wallet_address}\n"
-        f"  Developer: @{settings.github_username or 'pvbang'}\n"
+        f"  Developer: @{settings.github_username or 'unset'}\n"
     )
     return tool_result(success=True, output=output, data={
         "platform": platform, "bounty_url": bounty_url,

@@ -63,7 +63,7 @@ async def list_tasks(
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Liệt kê tasks, optionally filtered by status and/or session.
+    """List tasks, optionally filtered by status and/or session.
 
     STALE-TASK-FIX: Auto-fails tasks stuck at 'executing' for > 15 min
     so they don't appear as "running" to the frontend forever.
@@ -158,7 +158,7 @@ async def get_task(
     task_id: UUID,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Lấy chi tiết task.
+    """Retrieve detailed task information.
 
     STALE-TASK-FIX: Also auto-marks tasks stuck at 'executing' for >15 min as 'failed'.
     This prevents zombie tasks that block frontend progress display.
@@ -569,10 +569,10 @@ async def tree_search_plan(
     """
     Tree search planning cho complex tasks.
 
-    Explore nhiều approaches song song qua beam search,
-    score bằng LLM-as-judge, và chọn optimal path.
+    Explores multiple approaches in parallel via beam search,
+    scores candidates with LLM-as-judge, and selects the optimal path.
 
-    Returns tree structure, best path, và executable steps.
+    Returns the search tree, best path, and executable steps.
     """
     planner = TreeSearchPlanner(
         max_depth=request.max_depth,
@@ -604,9 +604,9 @@ async def tree_search_visualize(
     request: TreeSearchVisualizeRequest,
 ) -> dict[str, Any]:
     """
-    Tree search planning với markdown visualization.
+    Tree-search planning with Markdown visualization.
 
-    Chạy planning pipeline và trả về cả tree dict lẫn
+    Runs the planning pipeline and returns both the tree dictionary and
     human-readable markdown representation.
     """
     planner = TreeSearchPlanner()

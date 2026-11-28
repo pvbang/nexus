@@ -10,7 +10,7 @@ Comprehensive security framework providing:
 - Pentest Phases: PTES-based penetration testing lifecycle
 - Exploitation Chain: Chain findings for maximum impact
 - Curiosity Driver: Drive deeper investigation on findings
-- Case Management: Intelligence case lifecycle (A05/Cục B)
+- Case Management: Security investigation case lifecycle
 - Classification: Vietnamese state secret classification levels
 - Legal Compliance: Vietnamese legal framework gates
 """

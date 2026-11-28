@@ -55,22 +55,22 @@ function getToolIcon(name: string) {
 // ── Elapsed Timer ─────────────────────────────────────────────
 
 function ElapsedTime({ startTime, endTime }: { startTime: number; endTime?: number }) {
-  const [elapsed, setElapsed] = useState(0)
+  const [elapsed, setElapsed] = useState(() =>
+    endTime ? Math.max(0, endTime - startTime) : Math.max(0, Date.now() - startTime),
+  )
 
   useEffect(() => {
-    if (endTime) {
-      setElapsed(endTime - startTime)
-      return
-    }
+    if (endTime) return
 
     const interval = setInterval(() => {
-      setElapsed(Date.now() - startTime)
+      setElapsed(Math.max(0, Date.now() - startTime))
     }, 100)
 
     return () => clearInterval(interval)
   }, [startTime, endTime])
 
-  const seconds = (elapsed / 1000).toFixed(1)
+  const effectiveElapsed = endTime ? Math.max(0, endTime - startTime) : elapsed
+  const seconds = (effectiveElapsed / 1000).toFixed(1)
   return (
     <span className="text-[10px] font-mono text-gray-400 dark:text-gray-500 tabular-nums">
       {seconds}s

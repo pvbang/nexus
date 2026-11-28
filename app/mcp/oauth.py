@@ -1,7 +1,7 @@
 """
 Nexus - MCP OAuth 2.1 with PKCE.
 
-Cho phép Nexus authenticate với MCP servers yêu cầu OAuth.
+Enables Nexus to authenticate with OAuth-protected MCP servers.
 
 Implements:
 - PKCE (Proof Key for Code Exchange) — RFC 7636
@@ -63,8 +63,8 @@ class OAuthToken:
     OAuth 2.1 token with expiry tracking.
 
     Properties:
-    - is_expired: True nếu token đã hết hạn (với buffer 60s).
-    - expires_at: Unix timestamp khi token hết hạn.
+    - is_expired: True if the token has expired (with a 60s buffer).
+    - expires_at: Unix timestamp when the token expires.
     """
 
     access_token: str

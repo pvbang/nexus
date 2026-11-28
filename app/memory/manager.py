@@ -1,7 +1,7 @@
 """
 Nexus - Memory Manager.
 
-Quản lý hệ thống ký ức đa tầng:
+Manages the multi-layer memory architecture:
 - Short-term: conversation context (trong RAM)
 - Long-term: vector-indexed memories (PostgreSQL + pgvector)
 - Knowledge Graph: entity relationships (GraphRAG)
@@ -70,9 +70,9 @@ class PanoramaResult:
 
 class MemoryManager:
     """
-    Quản lý ký ức của agents và knowledge graph chung.
+    Manages per-agent memories and the shared knowledge graph.
 
-    Lấy cảm hứng từ MiroFish GraphRAG + IronClaw persistent memory.
+    Combines GraphRAG entity relations with persistent pgvector memory.
     """
 
     def __init__(self, db: AsyncSession):
@@ -91,7 +91,7 @@ class MemoryManager:
         embedding: Optional[list[float]] = None,
         metadata: Optional[dict[str, Any]] = None,
     ) -> AgentMemoryModel:
-        """Lưu một ký ức mới cho agent."""
+        """Persist a new memory record for an agent."""
         memory = AgentMemoryModel(
             agent_id=agent_id,
             content=content,
@@ -121,8 +121,8 @@ class MemoryManager:
         """
         Recall memories cho agent.
 
-        Nếu có query_embedding → vector similarity search.
-        Nếu không → lấy theo thời gian và importance.
+        If query_embedding is provided → runs vector similarity search.
+        Otherwise → orders by recency and importance.
         """
         if query_embedding:
             # Vector similarity search
@@ -250,7 +250,7 @@ class MemoryManager:
         properties: Optional[dict[str, Any]] = None,
         embedding: Optional[list[float]] = None,
     ) -> KnowledgeNodeModel:
-        """Thêm node vào knowledge graph."""
+        """Add a node to the knowledge graph."""
         node = KnowledgeNodeModel(
             name=name,
             entity_type=entity_type,
@@ -270,7 +270,7 @@ class MemoryManager:
         weight: float = 1.0,
         properties: Optional[dict[str, Any]] = None,
     ) -> KnowledgeEdgeModel:
-        """Thêm edge vào knowledge graph."""
+        """Add an edge to the knowledge graph."""
         edge = KnowledgeEdgeModel(
             source_id=source_id,
             target_id=target_id,
@@ -290,7 +290,7 @@ class MemoryManager:
         include_relations: bool = False,
         max_hops: int = 1,
     ) -> list[dict[str, Any]]:
-        """Tìm kiếm trong knowledge graph — upgraded with multi-keyword + graph traversal.
+        """Search the knowledge graph with multi-keyword matching and graph traversal.
 
         Improvements over simple ILIKE:
         1. Multi-keyword: splits query into words, matches ANY keyword
@@ -448,7 +448,7 @@ class MemoryManager:
         node_id: uuid.UUID,
         direction: str = "both",  # outgoing, incoming, both
     ) -> list[dict[str, Any]]:
-        """Lấy tất cả relations của một node."""
+        """Retrieve all relations connected to a node."""
         relations = []
 
         if direction in ("outgoing", "both"):
@@ -482,7 +482,7 @@ class MemoryManager:
         return relations
 
     async def get_graph_stats(self) -> dict[str, Any]:
-        """Thống kê knowledge graph."""
+        """Return knowledge graph statistics."""
         node_count = await self.db.execute(
             text("SELECT COUNT(*) FROM knowledge_nodes")
         )
@@ -505,7 +505,7 @@ class MemoryManager:
         entity_type: Optional[str] = None,
     ) -> dict[str, Any]:
         """
-        Lấy toàn bộ knowledge graph cho visualization.
+        Fetch the full knowledge graph for visualization.
 
         Returns nodes + edges + stats cho frontend graph renderer.
         """

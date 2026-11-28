@@ -278,7 +278,6 @@ def content_has_unparsed_toolcall_markup(content: str | None) -> bool:
 # deliverables that must stay valid (phantom-write doctrine).
 _WRITE_VERB = (
     r"writ\w*|sav\w*|creat\w*|generat\w*|produc\w*|export\w*|output|emit|"
-    r"tạo|ghi|xuất|lưu|sinh|biên soạn|soạn"
 )
 # filename with a real deliverable extension (kept explicit so a bare word.token
 # — e.g. "node.js" mentioned in prose — doesn't masquerade as a file target).
@@ -288,7 +287,7 @@ _DELIVERABLE_FILE_RE = (
 )
 # Two orderings both mean "write this file":
 #   (1) verb THEN target — "save results.json", "write report.md"
-#   (2) target THEN passive verb — "FINAL-REPORT.md is written", "bom.csv được tạo"
+#   (2) target THEN passive verb — "FINAL-REPORT.md is written", "bom.csv was created"
 # Split so "read results.json and summarize" (READ verb before the file) never
 # matches, while both write orderings do.
 _DEMANDS_WRITE_RES = (
