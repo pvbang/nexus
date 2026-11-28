@@ -69,7 +69,7 @@ export const usePreferenceStore = create<PreferenceState>((set, get) => ({
   accentColor: loadPref('accentColor', '#3B82F6'),
   transparencyLevel: loadPref<TransparencyLevel>('transparencyLevel', 'detailed'),
   thinkingDisplayMode: loadPref<ThinkingDisplayMode>('thinkingDisplayMode', 'collapsed'),
-  locale: loadPref<Locale>('locale', 'vi'),
+  locale: 'en',
 
   toggleSidebar: () =>
     set((state) => {

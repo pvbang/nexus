@@ -26,7 +26,7 @@ class ToolGenerateRequest(BaseModel):
 async def list_tools(
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Liệt kê tất cả tools."""
+    """List all registered tools."""
     registry = ToolRegistry(db)
     return await registry.list_all_tools()
 
@@ -36,7 +36,7 @@ async def generate_tool(
     body: ToolGenerateRequest,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Generate tool mới bằng Coding Engine."""
+    """Generate a new tool using the Coding Engine."""
     from app.coding.engine import CodingEngine
     engine = CodingEngine()
     return await engine.generate_tool(body.description)

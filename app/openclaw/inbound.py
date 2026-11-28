@@ -256,8 +256,8 @@ async def _handle_approval_response(message: InboundMessage) -> dict[str, Any]:
         return {"status": "no_pending_approval"}
 
     # Determine decision
-    approve_signals = {"yes", "y", "approve", "✅", "ok", "allow", "đồng ý"}
-    deny_signals = {"no", "n", "deny", "❌", "block", "reject", "từ chối"}
+    approve_signals = {"yes", "y", "approve", "✅", "ok", "allow"}
+    deny_signals = {"no", "n", "deny", "❌", "block", "reject"}
 
     if content in approve_signals:
         await approval_mgr.approve(request_id, decided_by=message.sender)

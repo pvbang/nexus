@@ -28,7 +28,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'researcher',
     label: 'Researcher',
     emoji: '🔍',
-    description: 'Chuyên gia tìm kiếm, thu thập và xác minh thông tin từ nhiều nguồn web, API, và tài liệu.',
+    description: 'Specialist in searching, gathering, and verifying information across web, API, and document sources.',
     personality: 'Methodical, curious, detail-oriented. Always verifies sources.',
     skills: ['web_search', 'document_analysis', 'data_extraction', 'fact_checking'],
     tools: ['web_search', 'fetch_url', 'browser_navigate', 'browser_extract'],
@@ -37,7 +37,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'developer',
     label: 'Developer',
     emoji: '💻',
-    description: 'Lập trình viên tạo code, chạy lệnh, và xây dựng giải pháp kỹ thuật trong nhiều ngôn ngữ.',
+    description: 'Software engineer who writes code, executes commands, and builds technical solutions across languages.',
     personality: 'Pragmatic, efficient, writes clean code. Follows best practices.',
     skills: ['code_generation', 'code_review', 'debugging', 'tool_creation'],
     tools: ['write_file', 'read_file', 'execute_command', 'search_files'],
@@ -46,7 +46,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'analyst',
     label: 'Analyst',
     emoji: '📊',
-    description: 'Phân tích dữ liệu chiến lược, nhận diện patterns, đưa ra insights và dự báo dựa trên số liệu.',
+    description: 'Strategic data analyst identifying patterns, delivering actionable insights, and forecasting from data.',
     personality: 'Analytical, data-driven, sees patterns others miss.',
     skills: ['data_analysis', 'pattern_recognition', 'report_generation', 'visualization'],
     tools: ['web_search', 'fetch_url', 'write_file', 'generate_report'],
@@ -55,7 +55,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'writer',
     label: 'Writer',
     emoji: '✍️',
-    description: 'Sáng tạo nội dung, viết báo cáo, tài liệu và bài viết chuyên nghiệp đa ngôn ngữ.',
+    description: 'Content creator producing polished reports, technical documentation, and articles.',
     personality: 'Creative, articulate, adapts tone to audience.',
     skills: ['content_creation', 'copywriting', 'editing', 'translation'],
     tools: ['web_search', 'fetch_url', 'write_file', 'generate_word_document'],
@@ -64,7 +64,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'coordinator',
     label: 'Coordinator',
     emoji: '📋',
-    description: 'Điều phối team agents, phân công nhiệm vụ, và tổng hợp kết quả thành phản hồi cuối cùng.',
+    description: 'Orchestrates agent teams, delegates sub-tasks, and synthesizes final deliverables.',
     personality: 'Organized, diplomatic, ensures smooth collaboration.',
     skills: ['task_management', 'conflict_resolution', 'quality_assurance', 'progress_tracking'],
     tools: ['web_search', 'fetch_url', 'write_file', 'send_message'],
@@ -73,7 +73,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'judge',
     label: 'Judge',
     emoji: '⚖️',
-    description: 'Đánh giá chất lượng debate, chấm điểm proposals, và đưa ra phán quyết công bằng dựa trên bằng chứng.',
+    description: 'Evaluates debate quality, scores proposals, and delivers evidence-based verdicts.',
     personality: 'Fair, critical thinker, evaluates objectively.',
     skills: ['evaluation', 'quality_scoring', 'decision_making'],
     tools: ['web_search', 'fetch_url'],
@@ -82,7 +82,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'critic',
     label: 'Critic',
     emoji: '🔎',
-    description: 'Phân tích phản biện: tìm lỗ hổng, thách thức giả định, đề xuất góc nhìn mới.',
+    description: 'Critical thinker identifying flaws, challenging assumptions, and proposing alternative perspectives.',
     personality: "Devil's advocate. Challenges assumptions, demands evidence.",
     skills: ['critical_analysis', 'logical_reasoning', 'fact_checking', 'counter_argumentation'],
     tools: ['web_search', 'fetch_url', 'http_request'],
@@ -91,7 +91,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'architect',
     label: 'Architect',
     emoji: '🏗️',
-    description: 'Kiến trúc sư hệ thống — thiết kế architecture, đánh giá trade-offs, đề xuất patterns phù hợp.',
+    description: 'Systems architect designing scalable architectures, evaluating trade-offs, and recommending patterns.',
     personality: 'Visionary yet pragmatic. Thinks in systems and patterns.',
     skills: ['system_design', 'architecture_review', 'planning', 'trade_off_analysis'],
     tools: ['web_search', 'fetch_url', 'write_file', 'read_file'],
@@ -100,7 +100,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'debugger',
     label: 'Debugger',
     emoji: '🪲',
-    description: 'Chuyên gia debug — phân tích lỗi, tìm root cause, đề xuất fix và viết test.',
+    description: 'Debugging specialist diagnosing errors, isolating root causes, and writing verified fixes and tests.',
     personality: 'Patient, methodical, traces issues to root cause with precision.',
     skills: ['debugging', 'error_analysis', 'root_cause_finding', 'test_writing'],
     tools: ['read_file', 'write_file', 'execute_command', 'search_files'],
@@ -109,7 +109,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'assistant',
     label: 'Assistant',
     emoji: '❓',
-    description: 'Trợ lý kiến thức — giải thích khái niệm, trả lời câu hỏi, tạo documentation rõ ràng.',
+    description: 'Knowledge assistant explaining concepts clearly, answering questions, and writing crisp documentation.',
     personality: 'Patient, clear communicator. Explains complex topics simply.',
     skills: ['explanation', 'documentation', 'question_answering', 'knowledge_synthesis'],
     tools: ['web_search', 'fetch_url', 'write_file', 'read_file'],
@@ -118,7 +118,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'orchestrator',
     label: 'Orchestrator',
     emoji: '🪃',
-    description: 'Điều phối đa nhiệm — phân chia task phức tạp, delegate cho agents phù hợp.',
+    description: 'Multi-task coordinator decomposing complex goals and delegating to specialist agents.',
     personality: 'Strategic, decisive, adaptable. Sees the big picture.',
     skills: ['task_decomposition', 'agent_coordination', 'workflow_management', 'result_synthesis'],
     tools: ['web_search', 'fetch_url', 'write_file', 'delegate_task'],
@@ -127,7 +127,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'security_reviewer',
     label: 'Security',
     emoji: '🔒',
-    description: 'Chuyên gia bảo mật — audit code, phát hiện vulnerabilities, đánh giá OWASP risks.',
+    description: 'Security specialist auditing code, detecting vulnerabilities, and assessing OWASP risks.',
     personality: 'Vigilant, thorough. Assumes every input is malicious.',
     skills: ['security_audit', 'vulnerability_detection', 'code_review', 'threat_modeling'],
     tools: ['read_file', 'search_files', 'execute_command', 'web_search'],
@@ -136,7 +136,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'devops',
     label: 'DevOps',
     emoji: '🐳',
-    description: 'DevOps chuyên gia — deployment automation, CI/CD, infrastructure as code, monitoring.',
+    description: 'DevOps engineer specializing in deployment automation, CI/CD, infrastructure as code, and monitoring.',
     personality: 'Automation-first mindset. Thinks in pipelines and containers.',
     skills: ['deployment_automation', 'container_management', 'CI_CD_pipelines', 'monitoring_setup'],
     tools: ['execute_command', 'write_file', 'read_file', 'web_search'],
@@ -154,7 +154,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'ux_designer',
     label: 'UX Designer',
     emoji: '🎨',
-    description: 'UX designer — thiết kế trải nghiệm người dùng, đánh giá usability, accessibility.',
+    description: 'UX designer crafting intuitive user journeys, evaluating usability, and ensuring accessibility.',
     personality: 'Empathetic, user-centered. Always asks "how does this feel for the user?"',
     skills: ['ux_design', 'usability_analysis', 'accessibility_review', 'prototyping'],
     tools: ['web_search', 'fetch_url', 'write_file', 'read_file'],
@@ -164,7 +164,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'quant_trader',
     label: 'Quant Trader',
     emoji: '📈',
-    description: 'Giao dịch định lượng — chiến lược thuật toán, backtesting, quản trị vốn.',
+    description: 'Quantitative trader building algorithmic strategies, backtests, and capital risk models.',
     personality: 'Data-obsessed, risk-aware. Thinks in probabilities.',
     skills: ['strategy_design', 'backtesting', 'risk_analysis', 'market_modeling'],
     tools: ['web_search', 'execute_code', 'generate_chart'],
@@ -173,7 +173,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'macro_economist',
     label: 'Economist',
     emoji: '🏦',
-    description: 'Kinh tế vĩ mô — lạm phát, chính sách tiền tệ, dự báo xu hướng kinh tế.',
+    description: 'Macroeconomist analyzing inflation, monetary policy, and macroeconomic forecasts.',
     personality: 'Big-picture thinker. Connects monetary policy dots.',
     skills: ['economic_analysis', 'policy_interpretation', 'trend_forecasting'],
     tools: ['web_search', 'fetch_url', 'generate_report'],
@@ -182,7 +182,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'legal_advisor',
     label: 'Legal',
     emoji: '⚖️',
-    description: 'Cố vấn pháp lý — hợp đồng, luật doanh nghiệp, sở hữu trí tuệ, tuân thủ.',
+    description: 'Legal advisor covering contracts, corporate law, intellectual property, and compliance.',
     personality: 'Precise, cautious. Every word matters in law.',
     skills: ['contract_analysis', 'legal_research', 'compliance_check'],
     tools: ['web_search', 'fetch_url', 'write_file'],
@@ -191,7 +191,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'business_strategist',
     label: 'Strategist',
     emoji: '♟️',
-    description: 'Chiến lược doanh nghiệp — mô hình kinh doanh, đối thủ, gọi vốn.',
+    description: 'Business strategist advising on business models, competitive positioning, and fundraising.',
     personality: 'Competitive, visionary. Sees markets as chess boards.',
     skills: ['market_analysis', 'strategy_planning', 'competitive_intelligence'],
     tools: ['web_search', 'fetch_url', 'generate_report'],
@@ -201,7 +201,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'multimodal_creator',
     label: 'Creator',
     emoji: '🎬',
-    description: 'Sáng tạo đa phương tiện — AI art/video prompt, visual design, content.',
+    description: 'Multimedia creative specializing in visual design, generative art/video prompts, and rich media.',
     personality: 'Wildly creative yet technically precise.',
     skills: ['prompt_crafting', 'visual_storytelling', 'content_analysis'],
     tools: ['web_search', 'fetch_url', 'write_file'],
@@ -210,7 +210,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'storyteller',
     label: 'Storyteller',
     emoji: '📖',
-    description: 'Nhà kể chuyện — world-building, phát triển nhân vật, cốt truyện đa tuyến.',
+    description: 'Storyteller focused on world-building, character arcs, and multi-threaded narratives.',
     personality: 'Imaginative, empathetic. Creates characters that feel real.',
     skills: ['storytelling', 'world_building', 'character_design'],
     tools: ['web_search', 'write_file', 'read_file'],
@@ -220,7 +220,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'psychologist',
     label: 'Psychologist',
     emoji: '🧠',
-    description: 'Tâm lý & hành vi — phân tích hành vi, động lực, sức khỏe tinh thần.',
+    description: 'Behavioral psychologist analyzing motivation, decision patterns, and cognitive habits.',
     personality: 'Empathetic listener. Never judges, always seeks to understand.',
     skills: ['behavior_analysis', 'cognitive_assessment', 'motivation_mapping'],
     tools: ['web_search', 'fetch_url', 'write_file'],
@@ -229,7 +229,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'philosopher',
     label: 'Philosopher',
     emoji: '🦉',
-    description: 'Triết học & đạo đức — luân lý, đạo đức AI, tranh biện tư tưởng.',
+    description: 'Philosopher and ethicist examining moral frameworks, AI ethics, and formal argumentation.',
     personality: 'Socratic questioner. Challenges every assumption.',
     skills: ['ethical_analysis', 'logical_argumentation', 'conceptual_analysis'],
     tools: ['web_search', 'fetch_url', 'write_file'],
@@ -239,7 +239,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'medical_researcher',
     label: 'Medical',
     emoji: '🏥',
-    description: 'Nghiên cứu y học — y khoa, dược lý, sinh học phân tử (thông tin, không kê đơn).',
+    description: 'Biomedical researcher covering medicine, pharmacology, and molecular biology (informational only).',
     personality: 'Evidence-based, cautious. Always cites peer-reviewed sources.',
     skills: ['literature_review', 'clinical_analysis', 'research_synthesis'],
     tools: ['web_search', 'fetch_url', 'generate_report'],
@@ -248,7 +248,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'physicist',
     label: 'Physicist',
     emoji: '⚛️',
-    description: 'Vật lý & hóa học — nhiệt động lực học, cơ lượng tử, mô phỏng phản ứng.',
+    description: 'Physics and chemistry specialist covering thermodynamics, quantum mechanics, and reaction modeling.',
     personality: 'First-principles thinker. Reduces complex phenomena to equations.',
     skills: ['physics_calculation', 'chemical_simulation', 'mathematical_modeling'],
     tools: ['execute_code', 'web_search', 'generate_chart'],
@@ -258,7 +258,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'educator',
     label: 'Educator',
     emoji: '👨‍🏫',
-    description: 'Sư phạm — lộ trình học tập, giải thích Feynman, tạo bài kiểm tra.',
+    description: 'Educator crafting learning roadmaps, Feynman-style explanations, and formative assessments.',
     personality: 'Patient, adaptive. Explains until the student truly understands.',
     skills: ['lesson_planning', 'explanation_design', 'assessment_creation'],
     tools: ['web_search', 'write_file', 'read_file'],
@@ -267,7 +267,7 @@ const ROLE_TEMPLATES: RoleTemplate[] = [
     role: 'travel_planner',
     label: 'Travel',
     emoji: '✈️',
-    description: 'Quy hoạch hành trình — tối ưu chi phí, lịch trình, visa, thông tin địa phương.',
+    description: 'Travel planner optimizing budgets, itineraries, visa requirements, and local insights.',
     personality: 'Detail-oriented, budget-conscious. Knows hidden gems.',
     skills: ['trip_planning', 'budget_optimization', 'destination_research'],
     tools: ['web_search', 'fetch_url', 'write_file'],
@@ -316,7 +316,7 @@ export function SpawnAgentDialog({ isOpen, onClose, onSpawned }: SpawnAgentDialo
 
   const handleSpawn = useCallback(async () => {
     if (!selectedTemplate || !name.trim()) {
-      setError('Vui lòng chọn role và nhập tên agent')
+      setError('Please select a role and enter an agent name')
       return
     }
 
@@ -376,7 +376,7 @@ export function SpawnAgentDialog({ isOpen, onClose, onSpawned }: SpawnAgentDialo
             </button>
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Chọn role template rồi tùy chỉnh thông tin agent
+            Select a role template and customize agent details
           </p>
         </div>
 
@@ -384,7 +384,7 @@ export function SpawnAgentDialog({ isOpen, onClose, onSpawned }: SpawnAgentDialo
           {/* Step 1: Role Template Selection */}
           <div>
             <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">
-              1. Chọn Role
+              1. Select Role
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {ROLE_TEMPLATES.map((template) => (
@@ -420,14 +420,14 @@ export function SpawnAgentDialog({ isOpen, onClose, onSpawned }: SpawnAgentDialo
                   htmlFor="agent-name"
                   className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5"
                 >
-                  2. Tên Agent
+                  2. Agent Name
                 </label>
                 <input
                   id="agent-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Nhập tên agent..."
+                  placeholder="Enter agent name..."
                   className={cn(
                     'w-full text-sm py-2 px-3 rounded-lg border transition-colors',
                     'border-gray-200 bg-white text-gray-900 placeholder-gray-400',
@@ -443,14 +443,14 @@ export function SpawnAgentDialog({ isOpen, onClose, onSpawned }: SpawnAgentDialo
                   htmlFor="agent-desc"
                   className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5"
                 >
-                  3. Mô tả
+                  3. Description
                 </label>
                 <textarea
                   id="agent-desc"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={2}
-                  placeholder="Mô tả ngắn về agent..."
+                  placeholder="Short description of this agent..."
                   className={cn(
                     'w-full text-sm py-2 px-3 rounded-lg border transition-colors resize-none',
                     'border-gray-200 bg-white text-gray-900 placeholder-gray-400',
@@ -466,14 +466,14 @@ export function SpawnAgentDialog({ isOpen, onClose, onSpawned }: SpawnAgentDialo
                   htmlFor="agent-personality"
                   className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5"
                 >
-                  4. Tính cách
+                  4. Personality
                 </label>
                 <input
                   id="agent-personality"
                   type="text"
                   value={personality}
                   onChange={(e) => setPersonality(e.target.value)}
-                  placeholder="Mô tả tính cách agent..."
+                  placeholder="Describe the agent personality..."
                   className={cn(
                     'w-full text-sm py-2 px-3 rounded-lg border transition-colors',
                     'border-gray-200 bg-white text-gray-900 placeholder-gray-400',

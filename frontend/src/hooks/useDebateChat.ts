@@ -5,7 +5,7 @@
 //
 // ============================================================
 
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import type { DebateChatState, DebateChatMessage } from '../components/chat/DebateChatView'
 import type { ExecutionEvent } from '../types/execution'
 
@@ -34,7 +34,9 @@ const INITIAL_STATE: DebateChatState = {
 export function useDebateChat() {
   const [state, setState] = useState<DebateChatState>(INITIAL_STATE)
   const stateRef = useRef(state)
-  stateRef.current = state
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
 
   const processEvent = useCallback((event: ExecutionEvent) => {
     const eventType = event.type

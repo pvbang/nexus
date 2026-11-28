@@ -6,11 +6,10 @@
 import { createContext, useContext, useMemo, useCallback } from 'react'
 import type { Locale, TranslationKey, TranslationKeys } from './types'
 import { en } from './en'
-import { vi } from './vi'
 import { usePreferenceStore } from '../stores/preferenceStore'
 
 // ── Translation dictionaries ──────────────────────────────────
-const translations: Record<Locale, TranslationKeys> = { en, vi }
+const translations: Record<Locale, TranslationKeys> = { en }
 
 // ── Context value type ────────────────────────────────────────
 interface I18nContextValue {
@@ -43,7 +42,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const locale = usePreferenceStore((s) => s.locale)
   const setLocale = usePreferenceStore((s) => s.setLocale)
 
-  const dict = translations[locale] ?? translations.vi
+  const dict = translations[locale] ?? translations.en
 
   const t = useCallback(
     (key: TranslationKey): string => resolve(dict, key),

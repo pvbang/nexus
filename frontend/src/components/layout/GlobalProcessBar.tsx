@@ -22,23 +22,19 @@ import { ProcessOverlay } from './ProcessOverlay'
 // ── Duration timer hook ───────────────────────────────────────
 
 function useDurationTimer(startTime: number | null, isRunning: boolean) {
-  const [elapsed, setElapsed] = useState(0)
+  const [elapsed, setElapsed] = useState(() => (startTime ? Math.max(0, Date.now() - startTime) : 0))
 
   useEffect(() => {
     if (!startTime || !isRunning) {
-      if (startTime && !isRunning) {
-        setElapsed(Date.now() - startTime)
-      }
       return
     }
-    setElapsed(Date.now() - startTime)
     const interval = setInterval(() => {
-      setElapsed(Date.now() - startTime)
+      setElapsed(Math.max(0, Date.now() - startTime))
     }, 1000)
     return () => clearInterval(interval)
   }, [startTime, isRunning])
 
-  return elapsed
+  return startTime ? elapsed : 0
 }
 
 function formatDuration(ms: number): string {
@@ -152,24 +148,26 @@ export function GlobalProcessBar() {
 
   // Manage bar visibility with auto-hide after completion/failure
   useEffect(() => {
-    if (isRunning) {
-      setBarVisibility('active')
-      return
+    const targetVisibility: BarVisibility = isRunning
+      ? 'active'
+      : stage === 'completed'
+      ? 'completed'
+      : stage === 'failed'
+      ? 'failed'
+      : 'hidden'
+
+    const rafId = requestAnimationFrame(() => setBarVisibility(targetVisibility))
+
+    if (stage === 'completed' || stage === 'failed') {
+      const hideDelay = stage === 'completed' ? 8000 : 10000
+      const timer = setTimeout(() => setBarVisibility('hidden'), hideDelay)
+      return () => {
+        cancelAnimationFrame(rafId)
+        clearTimeout(timer)
+      }
     }
 
-    if (stage === 'completed') {
-      setBarVisibility('completed')
-      const timer = setTimeout(() => setBarVisibility('hidden'), 8000)
-      return () => clearTimeout(timer)
-    }
-
-    if (stage === 'failed') {
-      setBarVisibility('failed')
-      const timer = setTimeout(() => setBarVisibility('hidden'), 10000)
-      return () => clearTimeout(timer)
-    }
-
-    setBarVisibility('hidden')
+    return () => cancelAnimationFrame(rafId)
   }, [stage, isRunning])
 
   const handleToggleOverlay = useCallback(() => {

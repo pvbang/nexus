@@ -45,7 +45,7 @@ def _read_dedup_key(tool_name: str, tool_args: dict) -> str:
 
     The orchestrator's exploration loop sometimes re-reads the same file or
     re-runs the same search across rounds — pure wasted LLM round-trips that make
-    evaluation feel "rề rà". Keying on (tool, primary-arg) lets the loop skip the
+    evaluation feel sluggish. Keying on (tool, primary-arg) lets the loop skip the
     redundant execution and nudge the LLM toward finishing.
     """
     arg = ""
@@ -372,7 +372,7 @@ async def run_orchestrator_tool_loop(
 
             # Skip re-reads: if this exact read was already served, don't spend a
             # tool execution on it — return a short reminder so the LLM moves on
-            # instead of looping over the same file/search (audit #4: "rề rà").
+            # instead of looping over the same file/search (prevents sluggish loops).
             _dedup_key = _read_dedup_key(tool_name, tool_args)
             if _dedup_key in seen_reads:
                 tool_results.append({

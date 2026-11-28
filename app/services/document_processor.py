@@ -1,11 +1,11 @@
 """
 Nexus - Document Processor.
 
-Sử dụng MarkItDown để chuyển đổi đa dạng tài liệu (PDF, DOCX, PPTX,
-XLSX, images, HTML, CSV, JSON, ZIP...) sang Markdown text để agents
-có context tham khảo.
+Uses MarkItDown to convert diverse documents (PDF, DOCX, PPTX,
+XLSX, images, HTML, CSV, JSON, ZIP...) into Markdown text so agents
+can reason over uploaded attachments.
 
-Hỗ trợ:
+Supported formats:
 - PDF, DOCX, PPTX, XLSX, XLS
 - Images (PNG, JPG, GIF, BMP, TIFF) — OCR/description
 - HTML, CSV, JSON, XML
@@ -58,7 +58,7 @@ SUPPORTED_EXTENSIONS = {
 
 @dataclass
 class ProcessedDocument:
-    """Kết quả xử lý tài liệu."""
+    """Processed document result."""
     filename: str
     original_path: str
     file_size: int
@@ -234,10 +234,10 @@ async def _auto_analyze_image(
     filename: str,
     timeout_seconds: float = 30.0,
 ) -> Optional[str]:
-    """Tự động phân tích ảnh bằng vision tool khi upload.
+    """Automatically analyze uploaded images via the vision tool.
 
-    Returns mô tả chi tiết hoặc None nếu thất bại hoặc timeout.
-    Timeout mặc định 30s để upload không bị treo quá lâu.
+    Returns a detailed description, or None on failure or timeout.
+    Defaults to a 30s timeout so uploads never hang.
     """
     import asyncio
 
@@ -270,10 +270,10 @@ async def process_document(
     max_chars: int = 50_000,
 ) -> ProcessedDocument:
     """
-    Xử lý tài liệu bằng MarkItDown.
+    Process a document via MarkItDown.
 
-    Chuyển đổi file thành Markdown text, truncate nếu quá dài.
-    Ảnh được xử lý đặc biệt: thêm file path + instruction cho vision tools.
+    Converts the file to Markdown text and truncates if oversized.
+    Images receive special handling: attaches file path and vision inspection instructions.
     """
     ext = Path(original_filename).suffix.lower()
     file_size = file_path.stat().st_size
@@ -347,7 +347,7 @@ async def process_document(
         markdown_text = await _convert_with_markitdown(file_path)
     except Exception as e:
         logger.error("markitdown_failed", filename=original_filename, error=str(e))
-        # Fallback: đọc raw text cho text files
+        # Fallback: read raw text for plain-text files
         markdown_text = _fallback_read(file_path, ext)
         if not markdown_text:
             return ProcessedDocument(
@@ -360,7 +360,7 @@ async def process_document(
                 error=f"Failed to process: {e}",
             )
 
-    # Truncate nếu quá dài
+    # Truncate if content exceeds limit
     truncated = False
     if len(markdown_text) > max_chars:
         markdown_text = markdown_text[:max_chars] + f"\n\n... [Truncated at {max_chars:,} chars, original: {len(markdown_text):,} chars]"
@@ -382,7 +382,7 @@ async def process_document(
 
 
 async def _convert_with_markitdown(file_path: Path) -> str:
-    """Chuyển đổi file bằng MarkItDown library."""
+    """Convert a file using the MarkItDown library."""
     try:
         from markitdown import MarkItDown
     except ImportError:
@@ -397,7 +397,7 @@ async def _convert_with_markitdown(file_path: Path) -> str:
 
 
 def _fallback_read(file_path: Path, ext: str) -> str:
-    """Fallback: đọc raw text cho text-based files."""
+    """Fallback: read raw UTF-8 text for plain-text files."""
     text_extensions = {
         ".txt", ".md", ".csv", ".json", ".xml", ".yaml", ".yml",
         ".html", ".htm", ".rst", ".log",
@@ -419,7 +419,7 @@ async def process_multiple_documents(
     files: list[tuple[bytes, str]],
     max_chars_per_file: int = 30_000,
 ) -> list[ProcessedDocument]:
-    """Xử lý nhiều files cùng lúc."""
+    """Process multiple uploaded files concurrently."""
     results = []
     for content, filename in files:
         path = await save_upload(content, filename)
@@ -429,7 +429,7 @@ async def process_multiple_documents(
 
 
 def format_attachments_for_context(docs: list[ProcessedDocument]) -> str:
-    """Format processed documents thành context string cho LLM."""
+    """Format processed documents into a context block for the LLM."""
     if not docs:
         return ""
 

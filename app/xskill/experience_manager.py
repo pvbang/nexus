@@ -1,11 +1,11 @@
 """
 Nexus - XSkill Experience Manager.
 
-Quản lý lifecycle của Experiences:
-- Tạo mới từ trajectory analysis
-- Merge experiences tương tự
-- Đánh giá effectiveness
-- Lưu trữ với embeddings cho retrieval
+Manages the lifecycle of tactical Experiences:
+- Synthesizes new experiences from trajectory analysis
+- Merges semantically similar experiences
+- Tracks effectiveness scores
+- Persists with vector embeddings for semantic retrieval
 - Full pipeline: compress → critique → extract (Phase 5b)
 """
 
@@ -33,11 +33,11 @@ _EXPERIENCE_RELEVANCE_THRESHOLD = 0.55
 
 class ExperienceManager:
     """
-    Quản lý Experiences - bài học chiến thuật cấp action.
+    Manages Experiences — action-level tactical lessons.
 
-    Lấy cảm hứng từ XSkill ExperienceMemoryProvider:
-    - Tự động tạo experiences từ kết quả task
-    - Merge experiences tương tự để tránh trùng lặp
+    Inspired by XSkill ExperienceMemoryProvider:
+    - Automatically extracts experiences from completed task outcomes
+    - Merges semantically similar experiences to avoid duplication
     - Embedding-based similarity search
     - Full pipeline: compress → critique → extract (Phase 5b)
     """
@@ -56,11 +56,11 @@ class ExperienceManager:
         agent_roles: Optional[list[str]] = None,
     ) -> list[ExperienceModel]:
         """
-        Phase 1 (Accumulation): Phân tích kết quả task và đúc kết experiences.
+        Phase 1 (Accumulation): Analyze task outcomes and distill experiences.
 
-        Gọi LLM để critique trajectory và rút ra bài học.
+        Invokes LLM critique on trajectories to extract lessons learned.
         """
-        # Chuẩn bị trajectory summary
+        # Prepare trajectory summary
         trajectory = self._build_trajectory_summary(task_description, task_result)
 
         prompt = [
@@ -141,7 +141,7 @@ class ExperienceManager:
         limit: int = 5,
     ) -> list[dict[str, Any]]:
         """
-        Phase 2 (Inference): Retrieve experiences phù hợp cho task mới.
+        Phase 2 (Inference): Retrieve relevant experiences for a new task.
 
         Strategy (optimized):
         1. Try vector search with RELEVANCE THRESHOLD (cosine distance < 0.55)
@@ -228,7 +228,7 @@ class ExperienceManager:
         ]
 
     async def mark_applied(self, experience_id: uuid.UUID, was_helpful: bool = True):
-        """Đánh dấu experience đã được áp dụng và có hữu ích không."""
+        """Record whether an applied experience proved helpful."""
         await self.db.execute(
             update(ExperienceModel)
             .where(ExperienceModel.id == experience_id)
@@ -239,7 +239,7 @@ class ExperienceManager:
         )
 
     async def list_all(self, limit: int = 50) -> list[dict[str, Any]]:
-        """Liệt kê tất cả experiences."""
+        """List all stored experiences."""
         result = await self.db.execute(
             select(ExperienceModel)
             .order_by(ExperienceModel.importance.desc())
@@ -275,14 +275,14 @@ class ExperienceManager:
         Full pipeline: compress → critique → extract experience.
 
         Workflow:
-        1. Compress raw trajectory thành TrajectoryRecord
+        1. Compress raw trajectory into a TrajectoryRecord
         2. Critique trajectory quality (LLM-as-judge)
-        3. Nếu quality đủ tốt, extract experiences
-        4. Return summary kết quả
+        3. If quality passes threshold, extract experiences
+        4. Return extraction summary
 
         Args:
             trajectory: Raw trajectory steps (list of dicts with role, content, etc.)
-            task_description: Mô tả task đã thực hiện.
+            task_description: Description of the executed task.
             task_id: Optional task UUID for linking experiences.
             agent_roles: Optional list of agent roles involved.
 
@@ -356,14 +356,14 @@ class ExperienceManager:
     def _build_trajectory_summary(
         self, task_description: str, task_result: dict[str, Any]
     ) -> str:
-        """Xây dựng tóm tắt trajectory từ kết quả task."""
+        """Build a trajectory summary from task execution results."""
         parts = [f"Task: {task_description}"]
 
         strategy = task_result.get("strategy", "unknown")
         parts.append(f"Strategy: {strategy}")
         parts.append(f"Rounds: {task_result.get('rounds', 'N/A')}")
 
-        # Thêm chi tiết từ debate/execution
+        # Append details from debate and tool execution
         if "all_rounds" in task_result:
             for round_data in task_result["all_rounds"][:3]:
                 for proposal in round_data.get("proposals", []):
@@ -382,7 +382,7 @@ class ExperienceManager:
 
     async def _merge_similar_experiences(self) -> None:
         """
-        Merge experiences có nội dung tương tự.
+        Merge experiences with overlapping content.
 
         G3 upgrade: Real merge implementation.
         Strategy:

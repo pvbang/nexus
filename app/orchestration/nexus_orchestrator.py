@@ -242,7 +242,6 @@ _PRODUCER_ROLES = frozenset({
 # WRITTEN artifact (so a starved writer should lead rotation priority).
 _REPORT_GAP_SIGNALS = (
     "report", "document", "deliverable", "write", "consolidat", "section",
-    "báo cáo", "tài liệu", "viết", "tổng hợp",
 )
 
 
@@ -277,7 +276,7 @@ def build_mandatory_directive_text(
 ) -> str:
     """Render a HIGH-PRIORITY Evolution suggestion for the orchestrator to weigh.
 
-    Hướng B (tri-run audit 2026-07-02, owner-approved): Evolution ADVISES, the
+    Direction B (tri-run audit 2026-07-02): Evolution ADVISES, the
     orchestrator DECIDES. This used to render a coercive "MANDATORY DIRECTIVE — you
     MUST include this as the PRIMARY assignment; agents MUST NOT analyze, must
     EXECUTE", which stripped the orchestrator's judgement and turned a raw
@@ -1946,7 +1945,7 @@ class NexusOrchestrator:
                         + (f" {_prior_focus}" if _prior_focus else ""),
                         800,
                     )
-                    # Hướng B (tri-run audit 2026-07-02, owner-approved): metacognition
+                    # Direction B (tri-run audit 2026-07-02): metacognition
                     # ADVISES, the orchestrator DECIDES. Previously this wrote
                     # evaluation.next_assignments DIRECTLY here — AFTER the orchestrator
                     # had already concluded — a true bypass of its judgement. The
@@ -3028,16 +3027,6 @@ _SEQUENTIAL_CONSTRAINT_SIGNALS = (
     "one step at a time",
     "do not jump ahead",
     # Vietnamese
-    "từng phase một lần",
-    "từng phase một",
-    "không bao giờ nhảy phase",
-    "không được nhảy phase",
-    "không nhảy phase",
-    "theo đúng thứ tự",
-    "đúng thứ tự sau",
-    "từng bước một",
-    "không nhảy bước",
-    "tuần tự từng phase",
 )
 
 

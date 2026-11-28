@@ -40,9 +40,9 @@ _EPOCH_SIZE = 10  # Compress every 10 turns into one epoch entry
 #   achievements, so a naive [:N] slice dropped them (C-1/C-2: Turn 6 re-searched a
 #   line number Turn 5 had named).
 _ERROR_HANDOFF_RE = re.compile(
-    r"❌|✗|\bCHƯA\b|\bchưa\b|còn nợ|\bpending\b|\bmust[- ]?fix\b|\bmust\b|\bTODO\b|"
+    r"❌|✗|\bpending\b|\bmust[- ]?fix\b|\bmust\b|\bTODO\b|"
     r"\bblocker\b|\bcrash\w*\b|\bKeyError\b|\b[A-Za-z]*Error\b|\bFAIL\w*\b|"
-    r"\bdòng\s*\d+|\bline\s*\d+|\bstill\b|\bunresolved\b|\bnot\s+(?:done|run|fixed|saved)\b",
+    r"\bline\s*\d+|\bstill\b|\bunresolved\b|\bnot\s+(?:done|run|fixed|saved)\b",
     re.IGNORECASE,
 )
 #   TIER 2 — RESULT NUMBER: a computed value the next agent needs (CGE=62.93%,
@@ -63,7 +63,7 @@ def prioritize_handoff_key_data(key_data: list[str] | None, limit: int) -> list[
     """Return up to ``limit`` key_data items in 2-tier priority order.
 
     TIER 1 error/unfinished handoff → TIER 2 result numbers → everything else.
-    Stable within each tier. This keeps "❌ CHƯA sửa main() dòng 405" ahead of a wall
+    Stable within each tier. This keeps "❌ NOT fixed main() line 405" ahead of a wall
     of result numbers (X-1), while still surfacing numbers ahead of prose (W-4).
     Pure.
     """
@@ -539,7 +539,7 @@ class ContextLedger:
                     # FIRST, then float action/handoff facts to the front, THEN take
                     # a wider slice. The old ``key_data[:3]`` sliced before filtering
                     # and kept the author's order — so it delivered three "✅ done"
-                    # facts and dropped "❌ CHƯA sửa main() dòng 405", the one thing
+                    # facts and dropped "❌ NOT fixed main() line 405", the one thing
                     # the next agent needed. blockers carry the same info explicitly.
                     _clean = [
                         kd for kd in e.key_data
@@ -555,7 +555,7 @@ class ContextLedger:
                     # lost). Cap the cross-role view to the essence — the owner still
                     # sees it in full under "Your Prior Work".
                     from app.orchestration.text_budget import smart_truncate
-                    line += f" | ⚠️ Còn nợ: {smart_truncate(e.blockers, 200)}"
+                    line += f" | ⚠️ Remaining: {smart_truncate(e.blockers, 200)}"
                 line += "\n"
                 if len(section) + len(line) > remaining * 0.7:
                     break

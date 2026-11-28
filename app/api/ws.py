@@ -1,7 +1,7 @@
 """
 Nexus - WebSocket Handlers.
 
-Real-time streaming cho chat, agent monitoring, và swarm observation.
+Real-time WebSocket streaming for chat, agent monitoring, and live telemetry.
 Supports both non-streaming (type: "chat") and streaming (type: "chat_stream") modes.
 
 Architecture (post-Session Persistence fix + Hermes-agent patterns):
@@ -34,7 +34,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.communication.message_bus import get_message_bus
-from app.core.auth import verify_token
+from app.core.auth import is_auth_enabled, verify_token
 from app.core.session_mutex import get_session_mutex
 from app.core.task_runner import get_task_runner
 from app.services.orchestrator import CoreOrchestrator
@@ -70,7 +70,7 @@ class WSRateLimiter:
 
 class ConnectionManager:
     """
-    Quản lý WebSocket connections.
+    Manages active WebSocket connections.
 
     Hermes-agent enhancements:
     - Per-conversation connection tracking (multi-tab support)
@@ -667,7 +667,7 @@ async def websocket_chat(websocket: WebSocket, conversation_id: str):
     tab_id = websocket.query_params.get("tab_id", "")
     user_id = websocket.query_params.get("user_id", "")
 
-    # SEC-WS01: Validate JWT token if provided — extract trusted user_id
+    # SEC-WS01: Enforce JWT token when auth is enabled; validate if provided
     token = websocket.query_params.get("token", "")
     if token:
         payload = verify_token(token)
@@ -678,8 +678,9 @@ async def websocket_chat(websocket: WebSocket, conversation_id: str):
             # Invalid token — reject connection
             await websocket.close(code=4001, reason="Invalid or expired token")
             return
-    # If no token provided, allow connection (dev mode / anonymous) but user_id
-    # from query params is untrusted — only used for display, not authorization.
+    elif is_auth_enabled():
+        await websocket.close(code=4001, reason="Authentication required")
+        return
 
     await manager.connect(
         websocket,
@@ -1046,7 +1047,7 @@ async def websocket_chat(websocket: WebSocket, conversation_id: str):
 @ws_router.websocket("/ws/monitor")
 async def websocket_monitor(websocket: WebSocket):
     """
-    WebSocket endpoint cho system monitoring.
+    WebSocket endpoint for real-time system monitoring.
 
     Stream real-time events: agent spawn, task updates, swarm activity.
     Read-only metrics (CPU, memory, agent counts) — no auth required,
@@ -1071,6 +1072,9 @@ async def websocket_monitor(websocket: WebSocket):
             # Invalid token — reject
             await websocket.close(code=4001, reason="Invalid or expired token")
             return
+    elif is_auth_enabled():
+        await websocket.close(code=4001, reason="Authentication required")
+        return
 
     await manager.connect(websocket, "monitor")
     rate_limiter = WSRateLimiter(max_messages=30, window_seconds=60.0)

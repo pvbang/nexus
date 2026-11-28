@@ -1,131 +1,90 @@
-# Thiết kế: Unified Document Rendering (md / docx / pdf / xlsx)
+# Design: Unified Document Rendering (md / docx / pdf / xlsx)
 
-- **Ngày:** 2026-06-18
-- **Trạng thái:** Đã duyệt thiết kế, chờ review spec → lập plan
-- **Mục tiêu:** Dự án tạo ra file `.md`, `.docx`, `.pdf`, `.xlsx` với định dạng đẹp,
-  chuyên nghiệp, nhất quán, **không lỗi font/ký tự** (đặc biệt tiếng Việt/tiếng Anh),
-  ở cả khâu **convert (backend)** lẫn **hiển thị WYSIWYG (frontend)**.
+- **Date:** 2026-06-18
+- **Status:** Design approved, ready for implementation plan
+- **Goal:** Generate `.md`, `.docx`, `.pdf`, and `.xlsx` documents with consistent typography, clean visual polish, and full Unicode/diacritic glyph coverage across both **backend conversion** and **frontend WYSIWYG previews**.
 
 ---
 
-## 1. Bối cảnh & vấn đề hiện tại
+## 1. Context & Current Gaps
 
-Hiện trạng (`app/mcp/tools/data.py`, 1244 dòng) sinh tài liệu rời rạc:
+Document generation in `app/mcp/tools/data.py` (1,244 lines) evolved ad hoc:
+- `generate_pdf` relied on ReportLab with manual regex Markdown parsing and built-in Helvetica/Times fonts lacking extended Unicode glyphs (causing broken diacritics).
+- `generate_word_document` used manual regex Markdown parsing and scattered inline styling.
+- `generate_excel` (`openpyxl`) supported UTF-8 but applied minimal formatting.
+- Frontend (React 19) included Markdown/PDF/DOCX/Code viewers but lacked an XLSX viewer for full 4-format WYSIWYG parity.
 
-- `generate_pdf` dùng **reportlab** + parse Markdown bằng **regex thủ công**.
-  Font core là Helvetica/Times → **vỡ dấu tiếng Việt** (không có glyph Việt, không embed font).
-- `generate_word_document` cũng parse Markdown bằng **regex tay** (dễ sót cú pháp),
-  style cứng rải rác trong code, không có hệ thống style nhất quán.
-- `generate_excel` (openpyxl) UTF-8 OK nhưng style tối thiểu (chỉ header xanh).
-- Frontend (React 19): có viewer cho md/pdf/docx/code nhưng **chưa có viewer XLSX**
-  → không thể WYSIWYG đủ 4 định dạng.
+## 2. Architectural Decisions
 
-Mỗi format style một kiểu → khó đồng bộ, khó maintain, và lỗi font tiếng Việt ở PDF.
+| Area | Decision |
+|------|----------|
+| Core Pipeline | **Unified Markdown-first pipeline** (single content source) |
+| PDF Engine | **WeasyPrint** (HTML + `theme.css` → PDF with full CSS control) |
+| DOCX Engine | **Pandoc + `reference.docx`** (replaces regex Markdown parser) |
+| XLSX Engine | **`openpyxl` + theme stylesheet** (native spreadsheet model) |
+| Style Scope | **One polished default design system** shared across formats |
+| Frontend | **WYSIWYG parity** — preview styles match exported files |
 
-## 2. Quyết định kiến trúc (đã chốt với user)
+## 3. Unified Render Core Architecture
 
-| Hạng mục | Quyết định |
-|---|---|
-| Engine tổng thể | **Pipeline thống nhất** — Markdown là nguồn duy nhất |
-| Engine PDF | **WeasyPrint** (HTML + theme.css → PDF), control CSS hoàn toàn |
-| Engine DOCX | **Pandoc + reference.docx** (bỏ hẳn parser regex tay) |
-| Engine XLSX | **openpyxl** + bộ style theme (Excel khác bản chất, giữ riêng) |
-| Style scope | **1 theme đẹp mặc định** áp cho mọi tài liệu |
-| Frontend | **WYSIWYG** — preview khớp file thật, fix lỗi font viewer |
-
-## 3. Kiến trúc tổng thể (Unified Render Core)
-
-```
+```text
                          ┌──────────────────────────────┐
-   Markdown (1 nguồn) →  │ render core (markdown-it-py)  │ → HTML (CommonMark + GFM)
+   Markdown (1 source) → │ render core (markdown-it-py) │ → HTML (CommonMark + GFM)
                          └───────────────┬──────────────┘
                                          │
      ┌───────────────┬───────────────────┼──────────────────┬──────────────────┐
      ▼               ▼                   ▼                  ▼                  ▼
-  .md (chuẩn      HTML + theme.css   HTML + theme.css    reference.docx     openpyxl
-   hoá, giữ        → WeasyPrint       (frontend           (Pandoc)          + theme
-   nguyên)         → .pdf             preview)            → .docx           → .xlsx
+  .md (normalized   HTML + theme.css   HTML + theme.css    reference.docx     openpyxl
+   Markdown)        → WeasyPrint       (frontend           (Pandoc)          + theme
+                    → .pdf             preview)            → .docx           → .xlsx
 ```
 
-**Một "design language" sống ở 2 artifact** (Word không ăn CSS — đây là giới hạn thật):
+One visual language lives in two paired artifacts:
+1. **`theme.css`** — shared by WeasyPrint PDF rendering and the frontend preview (`@font-face`, typography, headings, tables, code blocks, margins).
+2. **`reference.docx`** — styled Word template (`Heading 1–4`, `Normal`, `Code`, `Table`) matched to `theme.css`.
 
-1. **`theme.css`** — dùng chung cho **PDF (WeasyPrint)** *và* **frontend preview**.
-   Là chỗ "fix font một lần": `@font-face` embed font Việt, typography, heading,
-   bảng, code block, màu, lề trang.
-2. **`reference.docx`** — template Word có sẵn named-style (Heading 1-4, Normal, Code,
-   Table…) chỉnh khớp màu/typography với `theme.css`. DOCX **khớp** chứ không y hệt CSS.
+**Bundled Unicode Fonts (`assets/fonts/`):**
+- Sans (body & headings): **Noto Sans** (full Latin-extended & diacritic glyph coverage).
+- Monospace (code): **JetBrains Mono**.
+- Embedded via `@font-face` in WeasyPrint PDFs, bundled in `reference.docx`, and served to the frontend.
+- XLSX uses clean cross-platform fonts (Calibri/Arial) with full UTF-8 support.
 
-**Font tiếng Việt** — bundle vào repo `assets/fonts/` (không phụ thuộc font hệ thống):
+## 4. Backend Modules
 
-- Sans (body & heading): **Noto Sans** — phủ đủ dấu tiếng Việt.
-- Mono (code block): **JetBrains Mono**.
-- Embed trực tiếp vào PDF (WeasyPrint `@font-face`), nhúng vào `reference.docx`,
-  serve cho frontend.
-- XLSX: dùng font Excel an toàn dấu Việt (Calibri/Arial) — Excel không embed font
-  nhưng dấu Việt vẫn hiển thị đúng.
+| Module | Responsibility | Dependency |
+|--------|----------------|------------|
+| `app/documents/theme/` | `theme.css`, `reference.docx`, font files | — |
+| `app/documents/render_core.py` | Markdown → HTML (`markdown-it-py` + GFM tables/strikethrough/tasks) | `markdown-it-py` |
+| `app/documents/pdf.py` | HTML + `theme.css` → PDF | `weasyprint` |
+| `app/documents/docx.py` | Markdown → DOCX via Pandoc + `reference.docx` | `pandoc` binary |
+| `app/documents/xlsx.py` | Tabular data → styled XLSX | `openpyxl` |
 
-## 4. Backend components
+**Surgical scope:** `generate_pdf`, `generate_word_document`, and `generate_excel` in `data.py` become thin wrappers delegating to `app/documents/*` while keeping all MCP tool names and schemas unchanged. `read_*`, `edit_*`, and `convert_document` remain untouched.
 
-Tách phần *generation* khỏi `data.py` thành module gọn, mỗi unit một nhiệm vụ:
+## 5. Frontend WYSIWYG Parity
 
-| Module | Nhiệm vụ | Phụ thuộc |
-|---|---|---|
-| `app/documents/theme/` | `theme.css`, `reference.docx`, font files — "design language" | — |
-| `app/documents/render_core.py` | Markdown → HTML (markdown-it-py + GFM: table, strikethrough, task-list) | markdown-it-py |
-| `app/documents/pdf.py` | HTML + theme.css → PDF | weasyprint |
-| `app/documents/docx.py` | Markdown → DOCX qua Pandoc + reference.docx | pandoc (binary) |
-| `app/documents/xlsx.py` | data → XLSX có style theme | openpyxl |
+| Component | Update |
+|-----------|--------|
+| `MarkdownViewer` / `MarkdownRenderer` | Load bundled Unicode fonts and apply the shared `theme.css` |
+| `PdfViewer` (`react-pdf`) | Renders real font-embedded PDFs directly |
+| `DocxViewer` (`mammoth`) | Apply matching document theme styles |
+| `SpreadsheetViewer` (NEW) | Parse `.xlsx` via SheetJS (`xlsx`) into styled multi-sheet tables |
 
-**Surgical scope:**
-- Các tool `generate_pdf` / `generate_word_document` / `generate_excel` trong `data.py`
-  trở thành **lớp mỏng** gọi vào module trên. **Giữ nguyên tên tool + schema** để không
-  phá tích hợp agent.
-- `generate_report` (.md) thêm bước chuẩn hoá nhẹ.
-- `read_*` / `edit_*` (spreadsheet/document) và `convert_document` (markitdown):
-  **giữ nguyên, không đụng.**
+## 6. Error Handling & Reliability
+- Each engine exposes a `check_fn` verifying required binaries/libraries; missing Pandoc or WeasyPrint fails honestly instead of silently outputting broken-font files.
+- Rendering errors return explicit diagnostics and never leave zero-byte artifacts on disk.
 
-## 5. Frontend (WYSIWYG)
+## 7. Docker & Packaging
+Add `pandoc` and WeasyPrint native libraries (`libpango-1.0-0`, `libpangoft2-1.0-0`, `libharfbuzz0b`, `libffi-dev`, `libcairo2`, `libgdk-pixbuf-2.0-0`) to the backend Dockerfile stage, plus `weasyprint` and `markdown-it-py` in `pyproject.toml`.
 
-| Component | Thay đổi |
-|---|---|
-| `MarkdownViewer` / `MarkdownRenderer` | Nạp đúng font Việt + áp **cùng `theme.css`** với backend → preview md khớp PDF xuất ra |
-| `PdfViewer` (react-pdf) | Đã render PDF thật → WYSIWYG; chỉ cần PDF backend nhúng font (lo ở §3) |
-| `DocxViewer` (mammoth→HTML) | Áp style theme cho khớp |
-| **`SpreadsheetViewer` (MỚI)** | Chưa có viewer xlsx → thêm mới: đọc xlsx (SheetJS) → bảng có style. Cần để đủ WYSIWYG 4 định dạng |
+## 8. Verification Criteria
+1. **Golden Markdown fixture** covering H1–H4, bold/italic/inline code, tables, nested lists, blockquotes, fenced code, extended Latin/Unicode diacritics, and emoji exports cleanly to `.md`, `.pdf`, `.docx`, and `.xlsx`.
+2. **PDF text extraction** (`pypdf`/`pdfplumber`) confirms extended Unicode text survives intact.
+3. **DOCX inspection** (`python-docx`) verifies named heading styles, table counts, and intact Unicode text.
+4. **XLSX inspection** (`openpyxl`) verifies header styling and UTF-8 fidelity.
+5. **Smoke test** confirms MCP tool registry loading with unchanged schemas.
 
-## 6. Error handling & độ bền
-
-- Mỗi engine có `check_fn` kiểm tra binary/lib (tái dùng pattern sẵn trong `data.py`).
-  Thiếu Pandoc/WeasyPrint → tool **tự gate, báo trung thực** (giống ffmpeg/tesseract),
-  **không** fallback im lặng tạo file vỡ font.
-- Render lỗi → trả lỗi rõ ràng kèm nguyên nhân, **không** tạo file rỗng.
-- Font load từ `assets/fonts/` đóng gói trong repo + image → gốc rễ fix lỗi dấu Việt.
-
-## 7. Docker
-
-Thêm vào `Dockerfile` (stage backend, nối vào khối `apt-get` đã có ffmpeg/tesseract):
-
-- `pandoc` (~150MB) — engine DOCX.
-- Libs WeasyPrint: `libpango-1.0-0`, `libpangoft2-1.0-0`, `libharfbuzz0b`,
-  `libffi-dev`, `libcairo2`, `libgdk-pixbuf-2.0-0` (xác minh chính xác danh sách
-  theo doc WeasyPrint khi implement).
-- `pyproject.toml`: thêm `weasyprint`, `markdown-it-py` (+ plugins) vào extras phù hợp;
-  Pandoc gọi qua subprocess (binary), hoặc `pypandoc` nếu tiện.
-
-## 8. Testing — Success criteria
-
-1. **Golden Markdown**: 1 file chứa heading H1-H4, `**bold**`/`*italic*`/`` `code` ``,
-   bảng, list lồng, blockquote, code block, chuỗi tiếng Việt đầy đủ dấu
-   (`Tiếng Việt: ăâđêôơư ạảấầ`), emoji, tiếng Anh → sinh ra cả `.pdf/.docx/.xlsx/.md`.
-2. **Font Việt PDF**: trích text từ PDF xuất ra (pdfplumber/pypdf) → chuỗi tiếng Việt
-   có dấu **nguyên vẹn** (test fail trước khi embed font, pass sau).
-3. **DOCX**: đọc lại bằng python-docx → đúng heading-style, đúng số bảng/ô,
-   text dấu Việt nguyên vẹn.
-4. **XLSX**: đọc lại bằng openpyxl → đúng header style + dấu Việt.
-5. **Smoke**: tool registry vẫn load, schema tool **không đổi** (không phá agent).
-
-## 9. Ngoài phạm vi (YAGNI)
-
-- Multi-theme / branding tùy biến (logo, màu thương hiệu) — chỉ 1 theme mặc định.
-- PowerPoint generation — không nằm trong yêu cầu lần này.
-- Header/footer trang PDF tùy biến — dùng mặc định của theme; mở rộng sau nếu cần.
+## 9. Out of Scope (YAGNI)
+- Custom multi-brand theme packs.
+- PowerPoint generation.
+- Custom per-document PDF headers/footers.

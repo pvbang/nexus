@@ -1,8 +1,8 @@
 """
 Nexus - Message Bus (Inter-Agent Communication).
 
-Hệ thống pub/sub messaging qua Redis cho giao tiếp giữa các Agent.
-Hỗ trợ: direct messages, broadcast, swarm channels.
+Redis-backed pub/sub messaging bus for inter-agent communication.
+Supports direct messages, broadcasts, and multi-agent channels.
 """
 
 import asyncio

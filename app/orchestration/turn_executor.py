@@ -329,7 +329,7 @@ class TurnExecutor:
         # A-1/R-1 (context-arch audit 2026-07-03): the AGENT that does the work was
         # blind to what already exists on disk — only the orchestrator got the
         # workspace tree. So the agent re-produced files or skipped ones it thought
-        # missing ("trôi vô định, không biết đã có gì"). Inject the _work/ inventory
+        # missing (drifting without knowing what already exists). Inject the _work/ inventory
         # (file names + sizes, empty-scaffold dirs flagged) so the agent KNOWS what
         # is already delivered before it acts. High priority — placed right after
         # TASK PROGRESS, ahead of softer context.
@@ -1205,7 +1205,7 @@ class TurnExecutor:
                 )
                 key_data = extract_key_data(result.output or "", result.tool_calls)
                 # W-1/W-2: route the agent's STILL-MISSING handoff into blockers so
-                # "còn nợ / cần làm gì tiếp" survives to the next turn (previously only
+                # remaining blockers and next steps survive to the next turn (previously only
                 # a crash error string reached blockers; the handoff was dropped).
                 _still_missing = extract_still_missing(result.output or "")
                 _err = result.error[:150] if result.error else ""

@@ -21,13 +21,14 @@ from app.models.database import TaskModel
 from app.sandbox.manager import SandboxManager
 
 logger = structlog.get_logger(__name__)
+public_router = APIRouter()
 router = APIRouter()
 settings = get_settings()
 
 
-@router.get("/info")
+@public_router.get("/info")
 async def system_info() -> dict[str, Any]:
-    """Thông tin hệ thống."""
+    """System metadata and runtime status."""
     return {
         "app": __app_name__,
         "version": __version__,
@@ -42,7 +43,7 @@ async def system_info() -> dict[str, Any]:
 
 @router.get("/stats")
 async def system_stats() -> dict[str, Any]:
-    """Thống kê hệ thống — with timeout to prevent 524 on slow DB."""
+    """System statistics — guarded with timeout to prevent 524 on slow DBs."""
     import asyncio
 
     from app.core.dependencies import _session_factory

@@ -1,6 +1,6 @@
 // ============================================================
 // Nexus - Language Switcher Component
-// Feature #9: Toggle between Vietnamese and English
+// Feature #9: Display language selector (English)
 // ============================================================
 
 import { useTranslation } from './context'
@@ -8,8 +8,7 @@ import { cn } from '../lib/cn'
 import type { Locale } from './types'
 
 const LOCALE_OPTIONS: { locale: Locale; flag: string; label: string }[] = [
-  { locale: 'vi', flag: '🇻🇳', label: 'VI' },
-  { locale: 'en', flag: '🇺🇸', label: 'EN' },
+  { locale: 'en', flag: 'EN', label: 'English' },
 ]
 
 export function LanguageSwitcher() {

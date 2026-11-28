@@ -6,7 +6,7 @@
 // and mini sparkline charts per agent.
 // ============================================================
 
-import { useState, useMemo, useCallback, useId } from 'react'
+import { useState, useEffect, useMemo, useCallback, useId } from 'react'
 import {
   ChevronRight,
   ChevronDown,
@@ -571,7 +571,14 @@ function TreeSummaryFooter({ nodes, startTime }: TreeSummaryProps) {
     (n) => n.status === 'working' || n.status === 'waiting',
   ).length
 
-  const elapsed = startTime ? Date.now() - startTime : 0
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!startTime || activeCount === 0) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [startTime, activeCount])
+
+  const elapsed = startTime ? Math.max(0, now - startTime) : 0
 
   return (
     <div

@@ -6,10 +6,7 @@
 // ============================================================
 
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
-import {
-  Sparkles, Paperclip, Loader2, ExternalLink,
-  ChevronUp, ChevronDown,
-} from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import {
   uploadAttachments, apiGet, apiPost, getSessionMessages,
   sendChatMessage,
@@ -25,7 +22,6 @@ import { useProcessStore, persistTaskMapping } from '../../stores/processStore'
 import {
   type ExecutionEvent, type SwarmRoundEvent,
 } from '../../types/execution'
-import { cn } from '../../lib/cn'
 // P0-FIX-2: Chat WS for multi-tab delivery, F5 recovery, event replay
 import { useResilientChat, type ChatWsMessage } from '../../hooks/useResilientChat'
 import { makeWsDoorbellHandler } from './wsDoorbell'
@@ -42,17 +38,12 @@ import { ChatMessageList } from './ChatMessageList'
 import { ChatProcessingStatus } from './ChatProcessingStatus'
 import { ChatStreamingContent } from './ChatStreamingContent'
 import { ChatInputArea } from './ChatInputArea'
+import { ChatWelcomeScreen } from './ChatWelcomeScreen'
+import { ChatScrollControls } from './ChatScrollControls'
 
 // ── Constants ─────────────────────────────────────────────────
 
 const EMPTY_MESSAGES: ChatMessage[] = []
-
-const EXAMPLE_PROMPTS = [
-  { text: 'Phân tích đối thủ cạnh tranh', icon: '📊' },
-  { text: 'Viết Python script xử lý CSV', icon: '🐍' },
-  { text: 'Nghiên cứu xu hướng AI 2026', icon: '🔬' },
-  { text: 'Debug lỗi CORS trong FastAPI', icon: '🐛' },
-]
 
 // ── Props ─────────────────────────────────────────────────────
 
@@ -218,9 +209,9 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
   // it through a ref to avoid the hook-ordering constraint.
   const pollNowRef = useRef<() => void>(() => {})
 
-  const handleWsChatEvent = useMemo(
-    () =>
-      makeWsDoorbellHandler({
+  const handleWsChatEvent = useCallback(
+    (msg: ChatWsMessage) => {
+      const handler = makeWsDoorbellHandler({
         sessionId,
         onWake: () => pollNowRef.current(),
         onTaskStarted: (taskId) => {
@@ -231,9 +222,10 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
           }
         },
         onTerminalHint: () => pollNowRef.current(),
-      }) as (msg: ChatWsMessage) => void,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sessionId],
+      })
+      handler(msg as unknown as Parameters<typeof handler>[0])
+    },
+    [sessionId, setExecutionActive],
   )
 
   const { taskRunning: wsTaskRunning } = useResilientChat({
@@ -403,7 +395,7 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
     const isFailedOrCrashed = evType === 'task_failed' || evType === 'task_crashed'
 
     if (isCancelled || isFailedOrCrashed) {
-      const errMsg = (eventData.error as string) || (isCancelled ? 'Đã hủy nhiệm vụ' : 'Task failed')
+      const errMsg = (eventData.error as string) || (isCancelled ? 'Task cancelled' : 'Task failed')
       // Cancelled tasks keep a checkpoint, so they are resumable even without
       // an explicit flag; failed/crashed rely on the backend `resumable` flag.
       const isResumable = isCancelled || eventData.resumable === true
@@ -413,9 +405,9 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
         id: crypto.randomUUID(),
         role: 'system',
         content: isCancelled
-          ? `⏹️ Đã hủy nhiệm vụ. Bạn có thể tiếp tục từ checkpoint gần nhất.`
+          ? `⏹️ Task cancelled. You can resume from the latest checkpoint.`
           : (isResumable
-              ? `⚠️ Task bị gián đoạn: ${errMsg}. Bạn có thể tiếp tục nhiệm vụ.`
+              ? `⚠️ Task interrupted: ${errMsg}. You can resume the task.`
               : `❌ Error: ${errMsg}`),
         timestamp: new Date().toISOString(),
       })
@@ -484,7 +476,7 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
     // Inferring the id from processStore (focusedTaskId/taskId) is wrong on a PASSIVE tab
     // (one that did not send the message): it still holds a PREVIOUS, already-finished
     // turn, so polling it replays that turn's terminal event → false "❌ Task failed" +
-    // "Tiếp tục nhiệm vụ" while the real task keeps running. Ask the backend (the single
+    // "Resume task" while the real task keeps running. Ask the backend (the single
     // source of truth) which task is running right now, and only activate when confirmed.
     let cancelled = false
     const activateFromState = async () => {
@@ -529,7 +521,7 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
 
     let cancelled = false
     const verifyThenResolve = async () => {
-      let stillRunning = false
+      let stillRunning: boolean
       let stateTaskId: string | null = null
       try {
         const state = await apiGet<{ is_running: boolean; task_id: string | null }>(
@@ -557,7 +549,7 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
         if (resumeTaskId && !resumeTaskId.startsWith('msg-')) {
           setPollingTaskId(resumeTaskId)
           setExecutionActive(sessionId, true)
-          setStatusText('🔄 Đang tiếp tục theo dõi tiến trình...')
+          setStatusText('🔄 Resuming live progress tracking...')
         }
         return
       }
@@ -704,19 +696,15 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
       }
 
       // Try to restore streaming state for the NEW session (tab we're switching TO)
+      let savedContent = ''
+      let savedStatus = ''
       let restored = false
       try {
         const savedState = useSessionStore.getState().getStreamingState(sessionId)
         if (savedState && savedState.content) {
-          // Restore saved streaming content — the F5 recovery polling will reconnect.
-          // NOTE: Do NOT restore isProcessing=true — that flag means "active SSE stream"
-          // and would block the polling effect (condition: `if (!executionActive || isProcessing) return`).
-          // Instead, show the saved content via isStreaming=true, and let polling take over.
-          setStreamingContent(savedState.content)
-          streamingContentRef.current = savedState.content
-          setIsProcessing(false)
-          setIsStreaming(true)  // Keep streaming visible while reconnecting
-          setStatusText(savedState.statusText || 'Reconnecting...')
+          savedContent = savedState.content
+          savedStatus = savedState.statusText || 'Reconnecting...'
+          streamingContentRef.current = savedContent
           restored = true
         }
       } catch (restoreErr) {
@@ -724,48 +712,62 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
       }
 
       if (!restored) {
-        // No saved state — clear everything (fresh session or completed task)
-        setStreamingContent('')
         streamingContentRef.current = ''
+      }
+      if (!targetExecutionActive) {
+        inlineDebateRoundsRef.current = []
+      }
+
+      const rafId = requestAnimationFrame(() => {
+        if (restored) {
+          setStreamingContent(savedContent)
+          setIsProcessing(false)
+          setIsStreaming(true)
+          setStatusText(savedStatus)
+        } else {
+          setStreamingContent('')
+          setIsProcessing(false)
+          setIsStreaming(false)
+          setStatusText('')
+        }
+        if (!targetExecutionActive) {
+          setProgressSteps([])
+          setAgentActivities([])
+          setLiveDebate(null)
+          setPendingDecision(null)
+          setInlineDebateRounds([])
+        }
+        setShowScrollTop(false)
+        setShowScrollBottom(false)
+        setUnreadCount(0)
+      })
+
+      prevSessionIdRef.current = sessionId
+      userScrolledUpRef.current = false
+      return () => cancelAnimationFrame(rafId)
+    } catch (tabSwitchErr) {
+      // CRITICAL FALLBACK: If tab switch logic fails entirely, ensure UI is in a usable state
+      console.error('[ChatPanel] Tab switch error  - resetting to clean state:', tabSwitchErr)
+      streamingContentRef.current = ''
+      inlineDebateRoundsRef.current = []
+      prevSessionIdRef.current = sessionId
+      userScrolledUpRef.current = false
+      const fallbackId = requestAnimationFrame(() => {
+        setStreamingContent('')
         setIsProcessing(false)
         setIsStreaming(false)
         setStatusText('')
-      }
-
-      // TAB-PERSIST-FIX: If switching TO a session with active execution,
-      // do NOT clear UI state — the tryLoad effect (below) will restore from
-      // executionStore/processStore automatically on [sessionId] change.
-      if (!targetExecutionActive) {
         setProgressSteps([])
         setAgentActivities([])
         setLiveDebate(null)
         setPendingDecision(null)
         setInlineDebateRounds([])
-        inlineDebateRoundsRef.current = []
-      }
-    } catch (tabSwitchErr) {
-      // CRITICAL FALLBACK: If tab switch logic fails entirely, ensure UI is in a usable state
-      console.error('[ChatPanel] Tab switch error  - resetting to clean state:', tabSwitchErr)
-      setStreamingContent('')
-      streamingContentRef.current = ''
-      setIsProcessing(false)
-      setIsStreaming(false)
-      setStatusText('')
-      setProgressSteps([])
-      setAgentActivities([])
-      setLiveDebate(null)
-      setPendingDecision(null)
-      setInlineDebateRounds([])
-      inlineDebateRoundsRef.current = []
+        setShowScrollTop(false)
+        setShowScrollBottom(false)
+        setUnreadCount(0)
+      })
+      return () => cancelAnimationFrame(fallbackId)
     }
-
-    // Update ref to track current session
-    prevSessionIdRef.current = sessionId
-    // Reset scroll state so auto-scroll works in new session
-    userScrolledUpRef.current = false
-    setShowScrollTop(false)
-    setShowScrollBottom(false)
-    setUnreadCount(0)
   }, [sessionId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── SAFETY: Auto-reset stuck isProcessing ──
@@ -2045,7 +2047,8 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
 
     // Activate useTaskPolling for this task
     console.info('[ChatPanel] F5-recovery: activating useTaskPolling for task:', taskId)
-    setPollingTaskId(taskId)
+    const id = requestAnimationFrame(() => setPollingTaskId(taskId))
+    return () => cancelAnimationFrame(id)
   }, [sessionId, isProcessing, executionActive, pollingTaskId])
 
   // Persist session info to sessionStorage for fast reconnect after reload
@@ -2127,7 +2130,7 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
     // Show a "cancelling" affordance but KEEP polling until the backend writes
     // a terminal task_cancelled event — otherwise the UI would claim the task
     // stopped while the owning worker is still draining.
-    setStatusText('Đang hủy nhiệm vụ…')
+    setStatusText('Cancelling task…')
   }, [])
 
   // ── Send message (SSE streaming) ────────────────────────────
@@ -2147,7 +2150,7 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
     let fileNames: string[] = []
     if (attachedFiles.length > 0) {
       setIsUploading(true)
-      setStatusText('Đang upload và xử lý tài liệu...')
+      setStatusText('Uploading and processing attachments...')
       try {
         const result: UploadResult = await uploadAttachments(attachedFiles.map((af) => af.file), sessionId)
         contextFromFiles = result.context
@@ -2290,7 +2293,7 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
   // PERF: Memoized callbacks for extracted sub-components
   const handleDecisionResolved = useCallback(() => {
     setPendingDecision(null)
-    setStatusText('Agent đang tiếp tục xử lý...')
+    setStatusText('Agent is resuming execution...')
   }, [])
 
   const handleRetryLast = useCallback(() => {
@@ -2311,7 +2314,7 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
       if (data.status === 'resumed') {
         setPollingTaskId(resumeInfo.taskId)
         setIsProcessing(true)
-        setStatusText(`Đang tiếp tục từ turn ${data.resumed_from_turn}...`)
+        setStatusText(`Resuming from turn ${data.resumed_from_turn}...`)
       }
     } catch (err) {
       console.error('Resume failed:', err)
@@ -2399,43 +2402,7 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
 
           {/* Empty State */}
           {messages.length === 0 && !isProcessing && (
-            <div className="flex flex-col items-center justify-center min-h-[65vh] animate-fade-in">
-              <div className="relative mb-8">
-                <div className="w-[72px] h-[72px] rounded-[20px] bg-gradient-to-br from-[#1456f0] via-[#3b82f6] to-[#818cf8] flex items-center justify-center shadow-[0_8px_30px_rgba(59,130,246,0.25)]">
-                  <Sparkles className="w-8 h-8 text-white" strokeWidth={1.5} />
-                </div>
-                <div className="absolute -top-1 -right-1 w-5 h-5 bg-emerald-400 border-[3px] border-white dark:border-[#0f0f1e] rounded-full shadow-sm" />
-              </div>
-              <h2 className="font-display text-[28px] font-semibold text-text-dark dark:text-gray-100 text-center tracking-[-0.02em]">
-                What can I help you with?
-              </h2>
-              <p className="text-[15px] text-text-secondary dark:text-gray-400 text-center mt-2.5 max-w-[420px] leading-[1.6]">
-                Core Agent sẽ spawn team AI, tranh luận debate, tìm kiếm web, viết code, và trả kết quả tốt nhất.
-              </p>
-              <div className="mt-4 flex items-center gap-2 text-[12px] text-text-muted dark:text-gray-500">
-                <Paperclip className="w-3.5 h-3.5" />
-                <span>Đính kèm PDF, DOCX, ảnh, CSV... bằng nút 📎 hoặc kéo thả</span>
-              </div>
-              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-[520px]">
-                {EXAMPLE_PROMPTS.map((example) => (
-                  <button
-                    key={example.text}
-                    onClick={() => setInput(example.text)}
-                    className={cn(
-                      'group flex items-center gap-3 px-4 py-3 rounded-[12px] border transition-all duration-200 text-left',
-                      'bg-white border-[#e5e7eb] hover:border-[#bfdbfe] hover:bg-[#f8faff] hover:shadow-[0_2px_8px_rgba(59,130,246,0.08)]',
-                      'dark:bg-[#1a1a2e] dark:border-[#2a2a45] dark:hover:border-[#3b82f6]/40 dark:hover:bg-[#1e1e35]',
-                    )}
-                  >
-                    <span className="text-lg shrink-0">{example.icon}</span>
-                    <span className="text-[13px] text-text-secondary dark:text-gray-400 group-hover:text-text-dark dark:group-hover:text-gray-200 transition-colors font-medium">
-                      {example.text}
-                    </span>
-                    <ExternalLink className="w-3.5 h-3.5 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity ml-auto shrink-0" />
-                  </button>
-                ))}
-              </div>
-            </div>
+            <ChatWelcomeScreen onSelectPrompt={setInput} />
           )}
 
           {/* PERF: Message list — virtualized via ChatMessageList for large conversations */}
@@ -2444,7 +2411,7 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
             sessionId={sessionId}
             onRetry={handleRetry}
             scrollContainerRef={scrollContainerRef}
-            userScrolledUp={userScrolledUpRef.current}
+            userScrolledUp={showScrollBottom}
           />
 
           {/* PERF: Processing status — isolated to prevent message list re-renders */}
@@ -2478,61 +2445,25 @@ export function ChatPanel({ sessionId }: ChatPanelProps) {
           </div>
           </div>
 
-          {/* Scroll-to-Top Button — glassmorphism + smooth enter/exit transitions */}
-          <button
-            onClick={() => {
+          <ChatScrollControls
+            showScrollTop={showScrollTop}
+            showScrollBottom={showScrollBottom}
+            unreadCount={unreadCount}
+            scrollProgress={scrollProgress}
+            onScrollToTop={() => {
               const el = scrollContainerRef.current
               if (el) {
                 el.scrollTo({ top: 0, behavior: 'smooth' })
                 userScrolledUpRef.current = true
               }
             }}
-            className={cn(
-              'chat-scroll-btn-base absolute top-4 right-4 z-10 w-11 h-11 rounded-full flex items-center justify-center group',
-              showScrollTop ? 'chat-scroll-btn-visible' : 'chat-scroll-btn-hidden',
-            )}
-            title="Scroll to top"
-            aria-label="Scroll to top"
-            tabIndex={showScrollTop ? 0 : -1}
-          >
-            <ChevronUp className="w-[18px] h-[18px] text-[#6b7280] dark:text-[#a0a0b8] group-hover:text-[#3b82f6] dark:group-hover:text-[#60a5fa] transition-colors duration-200" strokeWidth={2.5} />
-          </button>
-
-          {/* Scroll-to-Bottom Button — glassmorphism + progress ring + unread badge */}
-          <button
-            onClick={() => {
+            onScrollToBottom={() => {
               userScrolledUpRef.current = false
               setUnreadCount(0)
               setShowScrollBottom(false)
               scrollToBottom(false, true)
             }}
-            className={cn(
-              'chat-scroll-btn-base absolute bottom-4 right-4 z-10 w-11 h-11 rounded-full flex items-center justify-center group',
-              showScrollBottom
-                ? (unreadCount > 0 ? 'chat-scroll-btn-visible chat-scroll-btn--has-unread' : 'chat-scroll-btn-visible')
-                : 'chat-scroll-btn-hidden',
-            )}
-            title={unreadCount > 0 ? `${unreadCount} new message${unreadCount > 1 ? 's' : ''}` : 'Scroll to bottom'}
-            aria-label={unreadCount > 0 ? `Scroll to bottom (${unreadCount} unread)` : 'Scroll to bottom'}
-            tabIndex={showScrollBottom ? 0 : -1}
-          >
-            {/* Progress ring — shows how far from bottom */}
-            <svg className="chat-scroll-progress-ring" viewBox="0 0 48 48">
-              <circle className="track" cx="24" cy="24" r="21" />
-              <circle
-                className="progress"
-                cx="24" cy="24" r="21"
-                strokeDasharray={`${2 * Math.PI * 21}`}
-                strokeDashoffset={`${2 * Math.PI * 21 * (1 - scrollProgress)}`}
-              />
-            </svg>
-            <ChevronDown className="w-[18px] h-[18px] text-[#6b7280] dark:text-[#a0a0b8] group-hover:text-[#3b82f6] dark:group-hover:text-[#60a5fa] transition-colors duration-200" strokeWidth={2.5} />
-            {unreadCount > 0 && (
-              <span className="chat-scroll-badge">
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </span>
-            )}
-          </button>
+          />
         </div>
 
         {/* PERF: Input area — isolated to prevent re-renders from message/status changes */}

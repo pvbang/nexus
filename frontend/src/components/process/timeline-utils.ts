@@ -162,7 +162,7 @@ export function formatEventTime(ts: number): string {
  */
 export function formatAssignments(raw: unknown): string {
   if (!Array.isArray(raw) || raw.length === 0) return ''
-  const lines: string[] = ['', '📋 Phân công:']
+  const lines: string[] = ['', '📋 Assignments:']
   for (const a of raw) {
     if (a == null || typeof a !== 'object') continue
     const item = a as Record<string, unknown>
@@ -505,10 +505,10 @@ export function convertExecutionEventsToTimeline(
         let phaseContent = ''
         if (evtType === 'debate_started') {
           const agents = Array.isArray(evt.agents) ? (evt.agents as string[]).join(', ') : ''
-          phaseContent = `🏁 Debate bắt đầu${agents ? ` — Agents: ${agents}` : ''}${evt.max_turns ? ` (Max ${evt.max_turns} turns)` : ''}`
+          phaseContent = `🏁 Debate started${agents ? ` — Agents: ${agents}` : ''}${evt.max_turns ? ` (Max ${evt.max_turns} turns)` : ''}`
         } else if (evtType === 'debate_concluded') {
           const convergence = typeof evt.convergence_score === 'number' ? ` (Convergence: ${(evt.convergence_score as number * 100).toFixed(0)}%)` : ''
-          phaseContent = `🏁 Debate kết thúc — ${evt.concluded_by || 'completed'}${convergence}${evt.total_turns ? ` | ${evt.total_turns} turns` : ''}`
+          phaseContent = `🏁 Debate finished — ${evt.concluded_by || 'completed'}${convergence}${evt.total_turns ? ` | ${evt.total_turns} turns` : ''}`
         } else {
           phaseContent = `Debate phase: ${evt.phase || evt.status || 'transition'}`
         }
@@ -522,7 +522,7 @@ export function convertExecutionEventsToTimeline(
         items.push({
           kind: 'agent_thinking',
           timestamp: ts,
-          data: { agentName: 'Synthesis', agentRole: 'synthesis', content: evtType === 'synthesis_done' ? '✅ Synthesis hoàn thành' : '🔄 Đang tổng hợp kết quả...', isActive: false },
+          data: { agentName: 'Synthesis', agentRole: 'synthesis', content: evtType === 'synthesis_done' ? '✅ Synthesis completed' : '🔄 Synthesizing final response...', isActive: false },
         })
       }
       else if (evtType === 'report_building') {
@@ -693,9 +693,9 @@ export function convertExecutionEventsToTimeline(
         const blindSpots = Array.isArray(evt.blind_spots) ? evt.blind_spots.map(String) : []
         const challenges = Array.isArray(evt.challenge_questions) ? evt.challenge_questions.map(String) : []
         const parts: string[] = []
-        if (suggestions.length) parts.push(`💡 Đề xuất: ${suggestions.join('; ')}`)
-        if (blindSpots.length) parts.push(`🕳️ Điểm mù: ${blindSpots.join('; ')}`)
-        if (challenges.length) parts.push(`❓ Chất vấn: ${challenges.join('; ')}`)
+        if (suggestions.length) parts.push(`💡 Suggestions: ${suggestions.join('; ')}`)
+        if (blindSpots.length) parts.push(`🕳️ Blind spots: ${blindSpots.join('; ')}`)
+        if (challenges.length) parts.push(`❓ Challenges: ${challenges.join('; ')}`)
         if (parts.length) {
           items.push({
             kind: 'agent_thinking',
@@ -716,16 +716,16 @@ export function convertExecutionEventsToTimeline(
         const askUser = Boolean(evt.should_ask_user)
         const question = String(evt.user_question || '')
         const parts: string[] = []
-        if (rootCause) parts.push(`Gốc rễ: ${rootCause}`)
-        if (action) parts.push(`Hành động: ${action}`)
-        if (askUser && question) parts.push(`🙋 Cần hỏi bạn: ${question}`)
+        if (rootCause) parts.push(`Root cause: ${rootCause}`)
+        if (action) parts.push(`Action: ${action}`)
+        if (askUser && question) parts.push(`🙋 Question for you: ${question}`)
         items.push({
           kind: 'agent_thinking',
           timestamp: ts,
           data: {
             agentName: 'Orchestrator',
             agentRole: 'metacognition',
-            content: `🧠 Đột phá nhận thức\n${parts.join('\n')}`,
+            content: `🧠 Cognitive Breakthrough\n${parts.join('\n')}`,
             isActive: false,
           },
         })
@@ -740,7 +740,7 @@ export function convertExecutionEventsToTimeline(
           data: {
             agentName: 'Authorization',
             agentRole: 'guardrail',
-            content: `⛔ Cần cấp phép — task chưa thực thi\nMục tiêu: ${target}${reason ? `\nLý do: ${reason}` : ''}`,
+            content: `⛔ Authorization required — task not executed\nTarget: ${target}${reason ? `\nReason: ${reason}` : ''}`,
             isActive: false,
           },
         })
@@ -752,10 +752,10 @@ export function convertExecutionEventsToTimeline(
         const reason = String(evt.failure_reason || evt.reason || '')
         const icon = evtType === 'agent_stuck' ? '🔁' : '❌'
         const label = evtType === 'agent_failed'
-          ? 'thất bại'
+          ? 'failed'
           : evtType === 'agent_force_stopped'
-            ? 'bị dừng cưỡng bức'
-            : 'bị kẹt'
+            ? 'force-stopped'
+            : 'stuck'
         items.push({
           kind: 'agent_thinking',
           timestamp: ts,
@@ -781,7 +781,7 @@ export function convertExecutionEventsToTimeline(
             data: {
               agentName: 'Orchestrator',
               agentRole: 'strategy',
-              content: `🧭 Chiến lược tiếp cận\n${parts.join('\n')}`,
+              content: `🧭 Approach Strategy\n${parts.join('\n')}`,
               isActive: false,
             },
           })
@@ -797,7 +797,7 @@ export function convertExecutionEventsToTimeline(
           data: {
             agentName: 'Workspace',
             agentRole: 'guardrail',
-            content: `↩️ Tự động rollback (Turn ${turn})${restored.length ? `\nKhôi phục: ${restored.join(', ')}` : ''}`,
+            content: `↩️ Automatic rollback (Turn ${turn})${restored.length ? `\nRestored: ${restored.join(', ')}` : ''}`,
             isActive: false,
           },
         })

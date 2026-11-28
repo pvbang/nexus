@@ -111,14 +111,16 @@ export function ConversationSidebar() {
   // Search with debounce
   useEffect(() => {
     if (!searchQuery.trim()) {
-      setSearchResults([])
-      setIsSearching(false)
-      return
+      const id = requestAnimationFrame(() => {
+        setSearchResults([])
+        setIsSearching(false)
+      })
+      return () => cancelAnimationFrame(id)
     }
 
-    setIsSearching(true)
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current)
 
+    const startId = requestAnimationFrame(() => setIsSearching(true))
     searchTimeoutRef.current = setTimeout(async () => {
       try {
         const result = await searchSessions(searchQuery, 20)
@@ -132,6 +134,7 @@ export function ConversationSidebar() {
     }, 300)
 
     return () => {
+      cancelAnimationFrame(startId)
       if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current)
     }
   }, [searchQuery])

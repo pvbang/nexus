@@ -714,19 +714,30 @@ export function TaskFlowGraph({ taskId, className }: TaskFlowGraphProps) {
     return document.documentElement.classList.contains('dark')
   }, [])
 
+  const [containerWidth, setContainerWidth] = useState(800)
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const update = () => setContainerWidth(el.clientWidth || 800)
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [task])
+
   // Fetch task — retry on 404 (task may not be committed yet during SSE stream)
   useEffect(() => {
     let cancelled = false
     let retryCount = 0
     const maxRetries = 3
-    setLoading(true)
-    setError(null)
 
     const fetchTask = () => {
       apiGet<Task>(`/tasks/${taskId}`)
         .then((data) => {
           if (!cancelled) {
             setTask(data)
+            setError(null)
             setLoading(false)
           }
         })
@@ -743,19 +754,27 @@ export function TaskFlowGraph({ taskId, className }: TaskFlowGraphProps) {
           }
         })
     }
-    fetchTask()
+    const initTimer = setTimeout(() => {
+      if (!cancelled) {
+        setLoading(true)
+        setError(null)
+        fetchTask()
+      }
+    }, 0)
 
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      clearTimeout(initTimer)
+    }
   }, [taskId])
 
   // Build graph data
   const { nodes, edges } = useMemo(() => {
     if (!task) return { nodes: [] as GraphNode[], edges: [] as GraphEdge[] }
-    const containerWidth = containerRef.current?.clientWidth ?? 800
     const data = extractGraphData(task, agentMessages, toolExecutions)
     calculateLayout(data.nodes, data.edges, containerWidth)
     return data
-  }, [task, agentMessages, toolExecutions])
+  }, [task, agentMessages, toolExecutions, containerWidth])
 
   const viewBox = useMemo(() => computeViewBox(nodes), [nodes])
 

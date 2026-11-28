@@ -33,7 +33,7 @@ _WORKSPACE_BASE = Path(os.environ.get("WORKSPACE_DIR", "workspace_data"))
 
 
 # A self-attested verdict is the agent asserting its OWN work passed verification
-# ("energy closure 0.00%", "FoS 156 PASS", "converged ier=1", "đã xác minh 20 kWe").
+# ("energy closure 0.00%", "FoS 156 PASS", "converged ier=1", "verified 20 kWe").
 # These are exactly the claims a hallucinating/circular agent emits to look done —
 # and the ledger verifier has no filesystem fact to check them against. The old code
 # never even EXTRACTED them, so they silently inflated trust (default 0.8). We now
@@ -42,12 +42,11 @@ _WORKSPACE_BASE = Path(os.environ.get("WORKSPACE_DIR", "workspace_data"))
 # re-ran". Routing them to a critic that re-executes the numbers is ROOT-A/C's job.
 _SELF_ATTEST_PATTERNS = (
     r'\b(?:verified|confirmed|validated)\b',
-    r'đã\s+xác\s+minh',
     r'\bPASS(?:ED|ED)?\b',
-    r'\bconverged\b|hội\s+tụ',
+    r'\bconverged\b',
     r'\bclosure\b[^.\n]{0,30}?\d',          # "closure 0.00%"
-    r'(?:cân\s+bằng|đóng)[^.\n]{0,30}?\d\s*%',
-    r'\bFoS\b|factor\s+of\s+safety|biên\s+an\s+toàn',
+    r'\bclosure[^.\n]{0,30}?\d\s*%',
+    r'\bFoS\b|factor\s+of\s+safety|safety\s+margin',
     r'\b\d+(?:\.\d+)?\s*kWe\b',             # headline power claim
 )
 
@@ -98,7 +97,7 @@ def completion_needs_independent_review(
 ) -> bool:
     """Whether a 'complete' must wait for one independent-review turn.
 
-    A completion that rests on self-attested verdicts ("PASS", "đã xác minh",
+    A completion that rests on self-attested verdicts ("PASS", "verified",
     "closure 0.00%") which NO different agent ever re-executed is exactly the
     verification-theater pattern (task d8b78042 / 33ddfc0c): the agent grading its
     own work, then the task closing on it. Block one turn so a critic independently
@@ -136,7 +135,7 @@ class TurnVerification:
     claims_verified: int = 0
     claims_failed: int = 0
     claims_unverifiable: int = 0
-    # Self-attested verdicts ("PASS", "closure 0.00%", "đã xác minh 20 kWe") that no
+    # Self-attested verdicts ("PASS", "closure 0.00%", "verified 20 kWe") that no
     # filesystem fact can corroborate. Tracked separately so we can both discount
     # trust AND tell the orchestrator exactly what still needs independent re-run.
     claims_self_attested: int = 0
@@ -456,7 +455,7 @@ class LedgerVerifier:
         trust = self.get_trust_score()
 
         # Self-attested verdicts are worth surfacing even at high trust: a turn can
-        # have zero failed filesystem checks yet rest entirely on "PASS"/"đã xác minh"
+        # have zero failed filesystem checks yet rest entirely on "PASS"/"verified"
         # claims nobody re-ran. That's the false-positive spiral, so we flag it.
         recent_self_attested = [s for v in recent for s in v.self_attested]
 

@@ -3,7 +3,7 @@
 // Feature #9: Type-safe translation keys
 // ============================================================
 
-export type Locale = 'vi' | 'en'
+export type Locale = 'en'
 
 /** Type-safe nested translation keys */
 export interface TranslationKeys {

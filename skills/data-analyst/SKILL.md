@@ -32,10 +32,10 @@ Recommend next analytical steps based on initial findings.
 
 ## Output Format Rule
 
-**Default output: Markdown (.md)**. Ưu tiên tạo file `.md` cho mọi output (reports, findings, analysis).
-- Có thể chia thành nhiều files `.md` nếu nội dung dài hoặc có nhiều sections.
-- Chỉ tạo PDF hoặc DOCX khi user **yêu cầu rõ ràng** (e.g., "tạo PDF", "xuất Word", "export DOCX").
-- Dùng `generate_report` tool (output .md) làm default. Dùng `generate_word_document` hoặc `execute_code` (fpdf2) chỉ khi được yêu cầu.
+**Default output: Markdown (.md)**. Prefer generating `.md` files for all outputs (reports, findings, analysis).
+- Split into multiple `.md` files if content is extensive or spans multiple sections.
+- Only generate PDF or DOCX when the user **explicitly requests it** (e.g., "export PDF", "export Word", "export DOCX").
+- Use `generate_report` (`.md` output) by default. Use `generate_word_document` or `execute_code` (fpdf2) only when requested.
 
 ## MANDATORY: Incremental Writing Protocol
 

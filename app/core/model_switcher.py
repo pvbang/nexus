@@ -1,8 +1,8 @@
 """
 Model Switching — change LLM model mid-session.
 
-Cho phép user chuyển đổi model LLM trong phiên chat qua /model command
-hoặc programmatic API.
+Allows users to switch LLM models mid-session via the /model command
+or programmatic API.
 
 Session state stored in memory dict (session_id -> {model, provider}).
 Available models read from app/config.py settings.

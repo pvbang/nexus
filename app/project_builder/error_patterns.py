@@ -1,8 +1,8 @@
 """
 Nexus - Error Pattern Recognition.
 
-Nhận dạng error patterns phổ biến và auto-suggest fixes.
-Sử dụng regex patterns + LLM fallback cho unknown errors.
+Matches common build/runtime error patterns and suggests automated fixes.
+Uses deterministic regex matchers with LLM fallback for unknown errors.
 Faster than LLM cho common errors (import, syntax, type errors).
 
 Categories:
@@ -72,9 +72,9 @@ class ErrorMatch:
 
 
 class ErrorPatternMatcher:
-    """Nhận dạng error patterns phổ biến và suggest fixes.
+    """Recognizes common build/runtime errors and proposes targeted fixes.
 
-    Sử dụng regex patterns + LLM fallback cho unknown errors.
+    Uses deterministic regex matchers with LLM fallback for unknown errors.
     Faster than LLM cho common errors (import, syntax, type errors).
     """
 
@@ -154,7 +154,7 @@ class ErrorPatternMatcher:
         file_path: str = "",
         code_context: str = "",
     ) -> ErrorMatch:
-        """LLM phân tích unknown error → suggest fix.
+        """Use LLM to diagnose an unknown error and suggest a fix.
 
         Used when no regex pattern matches.
         """
@@ -256,7 +256,7 @@ class ErrorPatternMatcher:
             )
 
     def _register_default_patterns(self) -> None:
-        """Register tất cả built-in error patterns."""
+        """Register all built-in error patterns."""
         for pattern in _DEFAULT_PATTERNS:
             self.register_pattern(pattern)
 

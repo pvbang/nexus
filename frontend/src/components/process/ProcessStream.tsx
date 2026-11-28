@@ -390,15 +390,28 @@ export function ProcessStream({ sessionId, compact = false }: ProcessStreamProps
 
   // FLICKER-FIX: Stabilize source switching — prevent flicker during resetDataArrays() rebuild.
   // If processStore JUST had data but is now momentarily empty (rebuild in progress),
-  // don't immediately fallback to executionStore which shows different/stale content.
-  const lastProcessStoreHadDataRef = useRef(false)
-  const lastProcessStoreTimestampRef = useRef(0)
+  // hold empty briefly before falling back to executionStore.
+  const prevHadTimelineRef = useRef(false)
+  const [isHoldingEmpty, setIsHoldingEmpty] = useState(false)
 
   useEffect(() => {
     if (filteredTimeline.length > 0) {
-      lastProcessStoreHadDataRef.current = true
-      lastProcessStoreTimestampRef.current = Date.now()
+      prevHadTimelineRef.current = true
+      const clearId = requestAnimationFrame(() => setIsHoldingEmpty(false))
+      return () => cancelAnimationFrame(clearId)
     }
+    if (prevHadTimelineRef.current) {
+      const startId = requestAnimationFrame(() => setIsHoldingEmpty(true))
+      const timer = setTimeout(() => {
+        prevHadTimelineRef.current = false
+        setIsHoldingEmpty(false)
+      }, 1000)
+      return () => {
+        cancelAnimationFrame(startId)
+        clearTimeout(timer)
+      }
+    }
+    return undefined
   }, [filteredTimeline.length])
 
   // Supplemental orchestrator decision/insight events. buildTimeline (processStore)
@@ -422,13 +435,12 @@ export function ProcessStream({ sessionId, compact = false }: ProcessStreamProps
         (a, b) => a.timestamp - b.timestamp,
       )
     }
-    // If processStore JUST had data (within 1000ms), don't fallback yet — likely a rebuild in progress
-    if (lastProcessStoreHadDataRef.current && (Date.now() - lastProcessStoreTimestampRef.current < 1000)) {
+    if (isHoldingEmpty) {
       return [] // Show empty briefly rather than flicker to different source
     }
     // Fallback path already includes supplemental events (full convert).
     return fallbackTimeline || []
-  }, [filteredTimeline, fallbackTimeline, supplementalTimeline])
+  }, [filteredTimeline, fallbackTimeline, supplementalTimeline, isHoldingEmpty])
   const hasExecutionData = executionEvents.length > 0
 
   // —— Early returns AFTER all hooks ———————————————————————————
@@ -458,7 +470,7 @@ export function ProcessStream({ sessionId, compact = false }: ProcessStreamProps
           <div className="flex items-center gap-2 text-xs">
             <Eye className="h-3.5 w-3.5 text-blue-500 animate-pulse shrink-0" />
             <span className="text-text-secondary dark:text-gray-400">
-              Agent đang xử lý...
+              Agent is working...
             </span>
             <Badge variant="default" size="sm" className="ml-auto capitalize">
               {stage}
@@ -542,10 +554,10 @@ export function ProcessStream({ sessionId, compact = false }: ProcessStreamProps
                 'dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/20',
                 isCancelling && 'opacity-50 cursor-not-allowed',
               )}
-              title="Dừng tiến trình này"
+              title="Stop this task"
             >
               <StopCircle className="h-3.5 w-3.5" />
-              {isCancelling ? 'Đang dừng...' : 'Dừng'}
+              {isCancelling ? 'Stopping...' : 'Stop'}
             </button>
           )}
           {!isActive && <div />}

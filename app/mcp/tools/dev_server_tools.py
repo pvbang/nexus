@@ -216,7 +216,7 @@ async def handle_start_dev_server(params: dict[str, Any], **kwargs: Any) -> dict
             "external_url": info.external_url,
             "public_url": public_url or "",
             "domain_preview_url": domain_preview_url,  # via this Nexus's /preview proxy
-            "preview_path": preview_path,              # domain-relative, ghép với host
+            "preview_path": preview_path,              # domain-relative path joined with host
             "tunnel_error": tunnel_error,  # non-empty when a wanted tunnel failed
             "port": info.port,
             "tech": tech,

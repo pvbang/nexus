@@ -1,8 +1,8 @@
 """
 Nexus - XSkill Skill Builder.
 
-Đúc kết Skills (task-level workflows) từ các task hoàn thành.
-Skills = chuỗi các bước + tool phối hợp đã chứng minh hiệu quả.
+Synthesizes reusable Skills (task-level workflows) from completed tasks.
+Skills represent proven step sequences and coordinated tool workflows.
 
 Optimizations:
 - Pre-creation deduplication: check if similar skill exists before INSERT
@@ -31,12 +31,12 @@ _SKILL_RELEVANCE_THRESHOLD = 0.50
 
 class SkillBuilder:
     """
-    Xây dựng và quản lý Skills - workflow cấp task.
+    Builds and manages task-level reusable Skills.
 
-    Lấy cảm hứng từ XSkill skill_builder.py:
-    - Generate skill từ trajectory thành công
-    - Merge skills tương tự
-    - Adapt skill cho task mới
+    Inspired by XSkill skill_builder:
+    - Generates skills from successful execution trajectories
+    - Merges overlapping skills
+    - Adapts existing skills to new tasks
     """
 
     def __init__(self, db: AsyncSession, llm: Optional[LLMClient] = None):
@@ -51,9 +51,9 @@ class SkillBuilder:
         agents_used: Optional[list[dict[str, str]]] = None,
     ) -> Optional[SkillModel]:
         """
-        Phase 1: Đúc kết skill từ task hoàn thành thành công.
+        Phase 1: Distill a reusable skill from a completed task.
 
-        Chỉ tạo skill khi task completed (không tạo từ failed tasks).
+        Only builds skills from successful completions (skips failed tasks).
         Includes pre-creation deduplication: if similar skill exists, UPDATE it
         instead of creating a new one.
         """
@@ -221,7 +221,7 @@ class SkillBuilder:
         limit: int = 3,
     ) -> list[dict[str, Any]]:
         """
-        Phase 2: Retrieve skills phù hợp cho task mới.
+        Phase 2: Retrieve relevant skills for an incoming task.
 
         Strategy (optimized):
         1. Try vector search with RELEVANCE THRESHOLD (cosine distance < 0.50)
@@ -315,7 +315,7 @@ class SkillBuilder:
         skill: dict[str, Any],
         task_description: str,
     ) -> str:
-        """Adapt một skill có sẵn cho task mới."""
+        """Adapt an existing skill to a new task context."""
         prompt = [
             {
                 "role": "system",
@@ -342,7 +342,7 @@ class SkillBuilder:
         skill_id: uuid.UUID,
         was_successful: bool,
     ):
-        """Cập nhật effectiveness score sau khi skill được sử dụng."""
+        """Update effectiveness score after a skill is applied."""
         if was_successful:
             await self.db.execute(
                 update(SkillModel)
@@ -357,7 +357,7 @@ class SkillBuilder:
             )
 
     async def list_all(self, limit: int = 50) -> list[dict[str, Any]]:
-        """Liệt kê tất cả skills."""
+        """List all learned skills."""
         result = await self.db.execute(
             select(SkillModel)
             .order_by(SkillModel.effectiveness_score.desc())
@@ -488,7 +488,7 @@ class SkillBuilder:
         }
 
     async def get_stats(self) -> dict[str, Any]:
-        """Thống kê skills."""
+        """Return skill library statistics."""
         from sqlalchemy import func, text
 
         total = await self.db.execute(text("SELECT COUNT(*) FROM skills"))

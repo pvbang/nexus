@@ -198,7 +198,7 @@ function AgentContent({ agent, rebuttal }: {
 
       {/* Proposal content */}
       <div className="text-[13px] text-gray-700 dark:text-gray-300 leading-relaxed prose prose-sm dark:prose-invert max-w-none">
-        <MarkdownRenderer content={sanitizeDebateContent(agent.content) || '(Đang suy nghĩ...)'} />
+        <MarkdownRenderer content={sanitizeDebateContent(agent.content) || '(Thinking...)'} />
       </div>
 
       {/* Rebuttal (if exists for this agent) */}

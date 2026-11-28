@@ -1,7 +1,7 @@
 """
 Nexus - Tool Executor (IronClaw-inspired).
 
-"Đôi tay" thực thi của Agent: dispatch tool calls to the registry.
+Agent execution engine: dispatches tool calls to the MCP registry.
 
 All tools are now registered via the modular tool_registry pattern.
 Legacy hardcoded executor_map has been removed — all dispatch goes
@@ -29,7 +29,7 @@ logger = structlog.get_logger(__name__)
 
 class ToolExecutor:
     """
-    Thực thi tools cho agents - biến suy nghĩ thành hành động.
+    Executes tools on behalf of agents — turns plans into concrete actions.
 
     All tools are dispatched via ToolRegistry. No legacy fallback.
     """
@@ -355,7 +355,7 @@ class ToolExecutor:
 
     @staticmethod
     def get_tool_schemas(agent_type: str = "core") -> list[dict[str, Any]]:
-        """Trả về schemas cho available tools từ registry.
+        """Return schemas for available tools from the registry.
 
         If agent_type is provided and not "core", filters schemas
         based on AgentToolPolicy for that agent type.

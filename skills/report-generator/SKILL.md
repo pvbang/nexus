@@ -32,10 +32,10 @@ Tailor length and detail level to the audience (executive vs. technical vs. gene
 
 ## Output Format Rule
 
-**Default output: Markdown (.md)**. Ưu tiên tạo file `.md` cho mọi report output.
-- Có thể chia thành nhiều files `.md` nếu report dài (e.g., executive-summary.md, detailed-analysis.md, appendix.md).
-- Chỉ tạo PDF hoặc DOCX khi user **yêu cầu rõ ràng** (e.g., "tạo PDF", "xuất Word", "export DOCX").
-- Dùng `generate_report` tool (output .md) làm default. Dùng `generate_word_document` chỉ khi được yêu cầu.
+**Default output: Markdown (.md)**. Prefer generating `.md` files for all report outputs.
+- Split into multiple `.md` files if the report is long (e.g., executive-summary.md, detailed-analysis.md, appendix.md).
+- Only generate PDF or DOCX when the user **explicitly requests it** (e.g., "export PDF", "export Word", "export DOCX").
+- Use `generate_report` (`.md` output) by default. Use `generate_word_document` only when requested.
 
 ## Examples
 

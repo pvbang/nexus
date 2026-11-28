@@ -1,14 +1,14 @@
 """
 Nexus - Smart Context Budget Allocator.
 
-Thay thế hard-truncate bằng phân bổ budget thông minh:
-- Thu thập tất cả enrichment sections
-- Đánh giá relevance từng section đối với query
-- Phân bổ budget tỉ lệ thuận với relevance + priority
-- Section ít relevant → compress (summarize) thay vì truncate
-- Đảm bảo total enrichment luôn nằm trong budget
+Replaces hard truncation with adaptive context budget allocation:
+- Collects all enrichment sections
+- Scores relevance of each section against the active query
+- Allocates token budget proportional to relevance and priority
+- Compresses (summarizes) low-relevance sections instead of hard truncating
+- Guarantees total enrichment stays within budget
 
-Ưu tiên (priority tĩnh):
+Static priorities:
 1. XSkill (proven knowledge from past tasks) — highest
 2. Previous Task Context (session continuity)
 3. Active Memory Recall (user preferences/facts)
@@ -296,9 +296,6 @@ def compute_keyword_relevance(query: str, content: str) -> float:
         "the", "a", "an", "is", "are", "was", "were", "be", "been",
         "have", "has", "had", "do", "does", "did", "will", "would",
         "could", "should", "may", "might", "shall", "can",
-        "và", "của", "cho", "với", "trong", "được", "là", "có",
-        "này", "đó", "một", "các", "những", "về", "từ", "đến",
-        "không", "cũng", "như", "khi", "nếu", "thì",
     ])
 
     query_words = {

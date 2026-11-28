@@ -166,13 +166,14 @@ class DivergentThinker:
         """Generate 3 approaches in parallel (one per frame)."""
 
         async def _think_one(frame: dict) -> Optional[DivergentApproach]:
+            context_block = f"## Context\n{memory_context[:2000]}" if memory_context else ""
             messages = [
                 {"role": "system", "content": _THINKER_SYSTEM},
                 {"role": "user", "content": (
                     f"## Problem\n{user_message}\n\n"
                     f"## Your Thinking Frame: {frame['id'].upper()}\n"
                     f"{frame['instruction']}\n\n"
-                    f"{'## Context\n' + memory_context[:2000] if memory_context else ''}\n\n"
+                    f"{context_block}\n\n"
                     "Generate your approach following this frame."
                 )},
             ]

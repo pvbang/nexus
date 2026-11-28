@@ -150,7 +150,7 @@ export function ProjectFileBrowser() {
           tree.map(node => <TreeItem key={node.path} node={node} />)
         ) : (
           <div className="px-3 py-4 text-center text-xs text-zinc-600">
-            {isBuilding ? 'Đang tạo files...' : 'Chưa có files'}
+            {isBuilding ? 'Generating files...' : 'No files yet'}
           </div>
         )}
       </div>

@@ -1,7 +1,7 @@
 """
 Nexus - Shared Dependencies (DI).
 
-Database engine, Redis connection, và các shared services.
+Database engine, Redis connection, and shared runtime services.
 """
 
 import json

@@ -27,8 +27,8 @@ def docx_available() -> bool:
 def render_docx(md_text: str, out_path: Path, *, title: str | None = None) -> Path:
     pandoc = _pandoc_path()
     if pandoc is None:
-        raise RuntimeError("pandoc chưa được cài (cần để sinh .docx chuyên nghiệp).")
-    # pypandoc tìm pandoc qua env PYPANDOC_PANDOC khi không có trên PATH.
+        raise RuntimeError("pandoc is not installed (required to generate .docx files).")
+    # pypandoc locates pandoc via PYPANDOC_PANDOC when not on PATH.
     os.environ.setdefault("PYPANDOC_PANDOC", pandoc)
     import pypandoc
 

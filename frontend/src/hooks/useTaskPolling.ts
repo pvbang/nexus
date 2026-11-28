@@ -139,10 +139,12 @@ export function useTaskPolling(options: UseTaskPollingOptions): UseTaskPollingRe
   const onErrorRef = useRef(onError)
 
   // Keep refs in sync
-  onEventsRef.current = onEvents
-  onCompleteRef.current = onComplete
-  onErrorRef.current = onError
-  taskIdRef.current = taskId
+  useEffect(() => {
+    onEventsRef.current = onEvents
+    onCompleteRef.current = onComplete
+    onErrorRef.current = onError
+    taskIdRef.current = taskId
+  }, [onEvents, onComplete, onError, taskId])
 
   // ── Core fetch function ──────────────────────────────────────
   const fetchEvents = useCallback(async () => {
@@ -260,9 +262,9 @@ export function useTaskPolling(options: UseTaskPollingOptions): UseTaskPollingRe
         clearInterval(intervalRef.current)
         intervalRef.current = null
       }
-      setIsPolling(false)
       isPollingRef.current = false
-      return
+      const stopId = requestAnimationFrame(() => setIsPolling(false))
+      return () => cancelAnimationFrame(stopId)
     }
 
     // New task — reset state and start polling
@@ -270,14 +272,16 @@ export function useTaskPolling(options: UseTaskPollingOptions): UseTaskPollingRe
     // Seed the silence timer from task start so a task that dies before emitting
     // ANY event is still eligible for stale detection (guard requires > 0).
     lastEventAtRef.current = Date.now()
-    setEvents([])
-    setIsComplete(false)
-    setError(null)
-    setIsPolling(true)
     isPollingRef.current = true
 
-    // Immediate first fetch
-    fetchEvents()
+    const startId = requestAnimationFrame(() => {
+      setEvents([])
+      setIsComplete(false)
+      setError(null)
+      setIsPolling(true)
+      // Immediate first fetch
+      void fetchEvents()
+    })
 
     // Start interval
     intervalRef.current = setInterval(() => {
@@ -288,6 +292,7 @@ export function useTaskPolling(options: UseTaskPollingOptions): UseTaskPollingRe
     }, intervalMs)
 
     return () => {
+      cancelAnimationFrame(startId)
       if (intervalRef.current) {
         clearInterval(intervalRef.current)
         intervalRef.current = null

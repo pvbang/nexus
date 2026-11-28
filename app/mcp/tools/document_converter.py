@@ -1,14 +1,14 @@
 """
 Nexus - Document Converter MCP Tool.
 
-Cho phép agents chủ động convert bất kỳ tài liệu nào sang Markdown
-trong quá trình thực thi — hỗ trợ local files và remote URLs.
+Allows agents to convert arbitrary documents into Markdown
+during execution — supports both local files and remote URLs.
 
 Features:
-- 50+ định dạng: PDF, Word, Excel, PowerPoint, images, audio, HTML, ZIP...
-- Tải file từ URL (có SSRF protection)
-- OCR plugin (extract text từ ảnh embedded trong document)
-- LLM Vision (mô tả ảnh bằng AI)
+- 50+ formats: PDF, Word, Excel, PowerPoint, images, audio, HTML, ZIP...
+- Download remote files from URLs (with SSRF protection)
+- OCR plugin (extracts text from embedded document images)
+- LLM Vision (AI image descriptions)
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ TEMP_DOWNLOAD_DIR = WORKSPACE_DIR / "temp_downloads"
 
 
 async def _fetch_url_to_file(url: str, timeout: float = 30.0) -> Path:
-    """Tải file từ URL về temp dir, trả về local path."""
+    """Download a remote file into a temp directory and return its local path."""
     from app.security.ssrf_guard import get_ssrf_guard
 
     guard = get_ssrf_guard()

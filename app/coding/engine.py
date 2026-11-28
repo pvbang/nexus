@@ -1,8 +1,8 @@
 """
 Nexus - Coding Engine.
 
-Lấy cảm hứng từ Roo Code: tự động sinh code, tool mới,
-MCP server on-the-fly khi hệ thống thiếu capability.
+Automatically synthesizes code, custom tools, and
+MCP servers on the fly when a required capability is missing.
 """
 
 from typing import Any, Optional
@@ -17,13 +17,13 @@ logger = structlog.get_logger(__name__)
 
 class CodingEngine:
     """
-    Tự động sinh code và tools mới.
+    Automatically generates source code and new tools.
 
-    Khi hệ thống phát hiện thiếu tool, CodingEngine sẽ:
-    1. Phân tích yêu cầu tool
+    When a missing tool is detected, CodingEngine will:
+    1. Analyze tool requirements
     2. Generate code implementation
     3. Test trong sandbox
-    4. Đăng ký tool mới vào MCP registry
+    4. Register the new tool in the MCP registry
     """
 
     def __init__(self, llm: Optional[LLMClient] = None):
@@ -202,11 +202,11 @@ class CodingEngine:
         tech_stack: str = "",
     ) -> list[dict[str, Any]]:
         """
-        Generate code cho nhiều files cùng lúc.
+        Generate code across multiple files in a single pass.
 
         Args:
             file_specs: list of {"path": str, "description": str, "language": str}
-            project_context: Overview của project (architecture, components, etc.)
+            project_context: Project overview (architecture, components, etc.)
             tech_stack: Tech stack info (e.g., "React + Vite + TailwindCSS")
 
         Returns:

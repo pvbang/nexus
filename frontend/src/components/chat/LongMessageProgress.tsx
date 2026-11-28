@@ -24,10 +24,10 @@ export interface LongMessageProgressProps {
 // ── Helpers ───────────────────────────────────────────────────
 
 const PHASE_LABELS: Record<LongMessagePhase, string> = {
-  summarizing: 'Đang tóm tắt',
-  reading: 'Đang đọc văn bản dài',
-  combining: 'Đang ghép kết quả',
-  finalizing: 'Đang hoàn tất',
+  summarizing: 'Summarizing',
+  reading: 'Reading long document',
+  combining: 'Combining results',
+  finalizing: 'Finalizing',
 }
 
 const PHASE_VARIANTS: Record<LongMessagePhase, 'default' | 'warning' | 'success'> = {
@@ -59,7 +59,7 @@ export function LongMessageProgress({
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-blue-700 dark:text-blue-300">
-          {label}... (phần {current}/{total})
+          {label}... (part {current}/{total})
         </span>
         <span className="text-[11px] text-blue-500 dark:text-blue-400">
           {percentage}%

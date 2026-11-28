@@ -1,10 +1,10 @@
 """
 Nexus - Task Decomposer Service.
 
-Phân tích task phức tạp thành các subtasks nhỏ hơn,
-xác định dependencies và thứ tự thực thi.
+Decomposes complex tasks into smaller executable subtasks,
+identifying dependencies and execution ordering.
 
-Hỗ trợ tree search planning cho complex tasks (complexity > 7).
+Supports tree-search planning for complex tasks (complexity > 7).
 """
 
 import re
@@ -139,10 +139,10 @@ def estimate_task_complexity(task_description: str) -> str:
 
 class TaskDecomposer:
     """
-    Phân tích task thành subtasks có thể thực thi.
+    Decompose a task into executable subtasks.
 
-    Sử dụng Core LLM để hiểu task và chia nhỏ thành
-    các bước có thể giao cho các agent khác nhau.
+    Uses the Core LLM to analyze the task and split it into
+    steps assignable to specialist agents.
     """
 
     def __init__(self, db: AsyncSession, llm: Optional[LLMClient] = None):
@@ -283,20 +283,20 @@ class TaskDecomposer:
         beam_width: int = 2,
     ) -> dict[str, Any]:
         """
-        Dùng TreeSearchPlanner cho complex tasks.
+        Use TreeSearchPlanner for high-complexity tasks.
 
-        Thay vì greedy decomposition, explore nhiều plan paths
-        song song và chọn optimal path.
+        Instead of greedy decomposition, explores multiple plan paths
+        in parallel and selects the optimal path.
 
         Args:
-            task: Mô tả task cần plan.
-            context: Thông tin bổ sung.
-            max_depth: Độ sâu tối đa của tree.
-            branching_factor: Số lượng children mỗi node.
-            beam_width: Số node giữ lại mỗi depth sau pruning.
+            task: Description of the task to plan.
+            context: Additional context and constraints.
+            max_depth: Maximum depth of the search tree.
+            branching_factor: Number of child branches per node.
+            beam_width: Number of top nodes retained per depth after pruning.
 
         Returns:
-            Dict chứa: tree (serialized), best_path, steps (executable list).
+            Dictionary containing: tree (serialized), best_path, and executable steps.
         """
         planner = TreeSearchPlanner(
             llm=self.llm,
@@ -335,9 +335,9 @@ class TaskDecomposer:
 
     async def analyze_complexity(self, task_description: str) -> dict[str, Any]:
         """
-        Phân tích độ phức tạp của task mà không decompose.
+        Analyze task complexity without running full decomposition.
 
-        Nếu estimated_steps > 7, tự động suggest tree search planning.
+        If estimated_steps > 7, automatically recommends tree-search planning.
         """
         prompt = [
             {

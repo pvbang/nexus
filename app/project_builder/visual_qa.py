@@ -1,13 +1,13 @@
 """
 Nexus - Visual QA Engine.
 
-Screenshot pages → LLM Vision phân tích → Return issues & suggestions.
+Captures page screenshots → runs LLM Vision inspection → returns issues and fixes.
 
-Tự động kiểm tra UI bằng cách:
-1. Navigate đến page qua Playwright (dùng browser tools)
-2. Chụp screenshot
-3. Gửi screenshot + expected description → LLM Vision
-4. LLM phân tích → trả về issues, score, suggestions
+Automates UI verification by:
+1. Navigating to each page via Playwright browser tools
+2. Capturing full-page screenshots
+3. Sending screenshot and expected layout description to LLM Vision
+4. Returning structured issues, quality score, and fix suggestions
 
 Fallback strategy:
 - Playwright available → full screenshot + vision analysis
@@ -41,9 +41,9 @@ _VIEWPORT_SIZES: dict[str, tuple[int, int]] = {
 class VisualQAEngine:
     """Visual Quality Assurance Engine.
 
-    Tự động kiểm tra UI bằng cách chụp screenshot qua Playwright,
-    gửi tới LLM Vision để phân tích, và trả về issues + score.
-    Fallback sang text-based QA khi Playwright/Vision không khả dụng.
+    Automates visual UI QA by capturing screenshots via Playwright,
+    analyzing them with LLM Vision, and returning issues and quality scores.
+    Falls back to HTML text-based QA when Playwright or Vision is unavailable.
     """
 
     def __init__(self, llm: LLMClient | None = None) -> None:
@@ -59,7 +59,7 @@ class VisualQAEngine:
         page_spec: PageSpec,
         viewport: str = "desktop",
     ) -> VisualQAResult:
-        """Kiểm tra single page.
+        """Inspect a single page.
 
         Flow:
         1. Navigate to url (playwright)
@@ -96,7 +96,7 @@ class VisualQAEngine:
         pages: list[PageSpec],
         viewport: str = "desktop",
     ) -> list[VisualQAResult]:
-        """Kiểm tra tất cả pages. Return list of results."""
+        """Inspect all pages and return a list of QA results."""
         results: list[VisualQAResult] = []
         base = base_url.rstrip("/")
 
@@ -141,10 +141,10 @@ class VisualQAEngine:
         viewport: str,
         filename: str,
     ) -> Optional[str]:
-        """Take screenshot sử dụng ToolExecutor.
+        """Capture a screenshot via ToolExecutor.
 
-        Gọi browser_navigate → browser_screenshot qua tool registry.
-        Returns True nếu screenshot thành công.
+        Invokes browser_navigate followed by browser_screenshot through the tool registry.
+        Returns True if the screenshot succeeded.
         """
         try:
             from app.mcp.tool_executor import ToolExecutor
@@ -212,10 +212,10 @@ class VisualQAEngine:
         page_spec: PageSpec,
         viewport: str,
     ) -> VisualQAResult:
-        """Gửi screenshot + description → LLM để phân tích.
+        """Send screenshot and expected description to LLM Vision for analysis.
 
-        Đọc file → base64 encode → gửi qua LLM vision.
-        Nếu LLM không hỗ trợ vision → fallback text-based.
+        Reads the image file, base64-encodes it, and queries the vision model.
+        Falls back to text-based QA if the model does not support vision.
         """
         # Read screenshot file → base64
         try:
@@ -306,7 +306,7 @@ class VisualQAEngine:
         screenshot_path: str,
         page_spec: PageSpec,
     ) -> VisualQAResult:
-        """Fallback khi LLM không support vision — chỉ dùng text-based."""
+        """Fallback when the LLM lacks vision support — performs text-based analysis."""
         logger.info(
             "visual_qa_text_fallback_from_screenshot",
             page=page_spec.name,
@@ -336,9 +336,9 @@ class VisualQAEngine:
         url: str,
         page_spec: PageSpec,
     ) -> VisualQAResult:
-        """Fallback khi Playwright/Vision không available.
+        """Fallback when Playwright or Vision is unavailable.
 
-        Fetch HTML via tool executor → LLM phân tích structure.
+        Fetches raw HTML via tool executor and inspects structure via LLM.
         """
         html_content = await self._fetch_html(url)
 

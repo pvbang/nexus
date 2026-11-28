@@ -57,7 +57,8 @@ function get256Color(n: number): string {
 export function parseAnsi(text: string): AnsiSegment[] {
   const segments: AnsiSegment[] = []
   // Match ESC[ ... m sequences
-  const ansiRegex = /\x1b\[([0-9;]*)m/g
+  const esc = String.fromCharCode(27)
+  const ansiRegex = new RegExp(`${esc}\\[([0-9;]*)m`, 'g')
 
   let bold = false
   let dim = false
@@ -145,7 +146,8 @@ export function parseAnsi(text: string): AnsiSegment[] {
 
 /** Strip all ANSI escape codes from text. */
 export function stripAnsi(text: string): string {
-  return text.replace(/\x1b\[[0-9;]*m/g, '')
+  const esc = String.fromCharCode(27)
+  return text.replace(new RegExp(`${esc}\\[[0-9;]*m`, 'g'), '')
 }
 
 /** Render ANSI-colored text as styled spans. */

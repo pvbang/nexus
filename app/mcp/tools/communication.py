@@ -19,7 +19,7 @@ logger = structlog.get_logger(__name__)
 
 
 async def handle_send_message(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Gửi tin nhắn (internal messaging)."""
+    """Send an internal inter-agent message."""
     to = params.get("to_agent", "")
     message = params.get("message", "")
 

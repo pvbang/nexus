@@ -1,7 +1,7 @@
-"""Tạo reference.docx cho Pandoc — chỉnh font/màu các named-style khớp theme.css.
+"""Generate reference.docx for Pandoc — aligns named style fonts/colors with theme.css.
 
-Chạy 1 lần (dev), commit kết quả. Bắt đầu từ reference mặc định của Pandoc rồi
-ghi đè font + màu heading. Yêu cầu: pandoc + python-docx.
+Run once during development and commit the artifact. Starts from Pandoc default reference
+and overrides fonts and heading colors. Requires: pandoc + python-docx.
 
     python -m app.documents.theme.build_reference_docx
 """
@@ -47,13 +47,13 @@ def _pandoc_bin() -> str:
 
 
 def main() -> int:
-    # 1) Lấy reference mặc định của pandoc (ghi ra stdout → file).
+    # 1) Extract Pandoc default reference template (stdout → file).
     with open(OUT, "wb") as fh:
         subprocess.run(
             [_pandoc_bin(), "--print-default-data-file", "reference.docx"],
             check=True, stdout=fh,
         )
-    # 2) Chỉnh styles cho khớp theme.css.
+    # 2) Adjust named styles to match theme.css.
     doc = Document(str(OUT))
     for style in doc.styles:
         spec = STYLE_MAP.get(style.name)

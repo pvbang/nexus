@@ -46,7 +46,9 @@ export function DecisionPrompt({ decision, onResolved }: DecisionPromptProps) {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   // Keep latest onResolved in ref to prevent stale closure in timer
   const onResolvedRef = useRef(onResolved)
-  onResolvedRef.current = onResolved
+  useEffect(() => {
+    onResolvedRef.current = onResolved
+  }, [onResolved])
 
   const handleSelect = useCallback(async (value: string) => {
     if (resolvedRef.current || submitting || selectedValue) return
@@ -156,7 +158,7 @@ export function DecisionPrompt({ decision, onResolved }: DecisionPromptProps) {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-[13px] text-text-secondary dark:text-gray-400">
-            Đã tự động chọn: <span className="font-medium text-text-dark dark:text-gray-200">{decision.options[0]?.label}</span>
+            Auto-selected: <span className="font-medium text-text-dark dark:text-gray-200">{decision.options[0]?.label}</span>
           </p>
         </div>
       </div>
@@ -173,7 +175,7 @@ export function DecisionPrompt({ decision, onResolved }: DecisionPromptProps) {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-[13px] text-text-secondary dark:text-gray-400">
-            Đã chọn: <span className="font-medium text-text-dark dark:text-gray-200">{selectedOpt?.label || selectedValue}</span>
+            Selected: <span className="font-medium text-text-dark dark:text-gray-200">{selectedOpt?.label || selectedValue}</span>
           </p>
         </div>
       </div>
@@ -195,7 +197,7 @@ export function DecisionPrompt({ decision, onResolved }: DecisionPromptProps) {
               <MessageSquareMore className="w-3.5 h-3.5 text-brand-500" />
             </div>
             <span className="text-[12px] font-medium text-text-muted dark:text-gray-500 uppercase tracking-wider">
-              Agent cần xác nhận
+              Agent confirmation required
             </span>
           </div>
           {/* Timer badge */}
@@ -269,7 +271,7 @@ export function DecisionPrompt({ decision, onResolved }: DecisionPromptProps) {
         {decision.allow_custom && (
           <div className="mt-3 pt-3 border-t border-border-light dark:border-[#2a2a45]">
             <label className="text-[12px] text-text-muted dark:text-gray-500 mb-1.5 block font-medium">
-              Hoặc nhập lựa chọn khác:
+              Or enter a custom choice:
             </label>
             <div className="flex gap-2">
               <input
@@ -277,7 +279,7 @@ export function DecisionPrompt({ decision, onResolved }: DecisionPromptProps) {
                 value={customValue}
                 onChange={(e) => setCustomValue(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleCustomSubmit()}
-                placeholder="Nhập tại đây..."
+                placeholder="Type here..."
                 disabled={submitting}
                 className={cn(
                   'flex-1 px-3 py-2 rounded-[8px] text-[13px]',
@@ -298,7 +300,7 @@ export function DecisionPrompt({ decision, onResolved }: DecisionPromptProps) {
                   'disabled:opacity-40 disabled:cursor-not-allowed',
                 )}
               >
-                Gửi
+                Send
               </button>
             </div>
           </div>
@@ -315,7 +317,7 @@ export function DecisionPrompt({ decision, onResolved }: DecisionPromptProps) {
           />
         </div>
         <p className="text-[11px] text-text-muted dark:text-gray-600 mt-1.5 text-center">
-          Tự động chọn &ldquo;{decision.options[0]?.label}&rdquo; sau {timeLeft}s
+          Auto-selecting &ldquo;{decision.options[0]?.label}&rdquo; in {timeLeft}s
         </p>
       </div>
     </div>

@@ -4,7 +4,7 @@
 // Displays active tasks, agents, queue, cache, uptime, last event
 // ============================================================
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/cn'
 import { useRealtimeStore } from '../../stores/realtimeStore'
 import { Card } from '../ui/Card'
@@ -113,7 +113,7 @@ export function LiveMetrics({ className }: LiveMetricsProps) {
   const prevMetricsRef = useRef(metrics)
 
   // Track which values changed for pulse animation
-  const changedFields = useRef<Set<string>>(new Set())
+  const [changedFields, setChangedFields] = useState<Set<string>>(() => new Set())
 
   useEffect(() => {
     if (!metrics || !prevMetricsRef.current) {
@@ -129,14 +129,20 @@ export function LiveMetrics({ className }: LiveMetricsProps) {
     if (prev.cache_hit_rate !== metrics.cache_hit_rate) changed.add('cache')
     if (prev.uptime_seconds !== metrics.uptime_seconds) changed.add('uptime')
 
-    changedFields.current = changed
     prevMetricsRef.current = metrics
+
+    const rafId = requestAnimationFrame(() => {
+      setChangedFields(changed)
+    })
 
     // Clear pulse after animation
     const timer = setTimeout(() => {
-      changedFields.current = new Set()
+      setChangedFields(new Set())
     }, 600)
-    return () => clearTimeout(timer)
+    return () => {
+      cancelAnimationFrame(rafId)
+      clearTimeout(timer)
+    }
   }, [metrics])
 
   // No metrics yet
@@ -191,7 +197,7 @@ export function LiveMetrics({ className }: LiveMetricsProps) {
           icon="📋"
           progress={Math.min(100, metrics.active_tasks * 10)}
           progressColor="bg-blue-500"
-          pulse={changedFields.current.has('tasks')}
+          pulse={changedFields.has('tasks')}
         />
         <MetricCell
           label="Active Agents"
@@ -199,13 +205,13 @@ export function LiveMetrics({ className }: LiveMetricsProps) {
           icon="🤖"
           progress={Math.min(100, metrics.active_agents * 10)}
           progressColor="bg-emerald-500"
-          pulse={changedFields.current.has('agents')}
+          pulse={changedFields.has('agents')}
         />
         <MetricCell
           label="Queue Size"
           value={metrics.queue_size}
           icon="📥"
-          pulse={changedFields.current.has('queue')}
+          pulse={changedFields.has('queue')}
         />
         <MetricCell
           label="Cache Hit Rate"
@@ -213,13 +219,13 @@ export function LiveMetrics({ className }: LiveMetricsProps) {
           icon="⚡"
           progress={metrics.cache_hit_rate * 100}
           progressColor="bg-amber-500"
-          pulse={changedFields.current.has('cache')}
+          pulse={changedFields.has('cache')}
         />
         <MetricCell
           label="Uptime"
           value={formatUptime(metrics.uptime_seconds)}
           icon="⏱️"
-          pulse={changedFields.current.has('uptime')}
+          pulse={changedFields.has('uptime')}
         />
         <MetricCell
           label="Last Event"

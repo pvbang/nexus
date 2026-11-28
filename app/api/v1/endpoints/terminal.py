@@ -13,6 +13,7 @@ Uses the built-in execute_command tool when Hermes terminal is unavailable.
 import asyncio
 import os
 import re
+import secrets
 import time
 import uuid
 from typing import Optional
@@ -30,7 +31,10 @@ async def require_terminal_auth(x_terminal_key: str = Header(default="")) -> Non
     _settings = get_settings()
     if not _settings.terminal_api_key:
         return  # No key configured — development mode, allow access
-    if x_terminal_key != _settings.terminal_api_key:
+    if not secrets.compare_digest(
+        x_terminal_key.encode("utf-8"),
+        _settings.terminal_api_key.encode("utf-8"),
+    ):
         raise HTTPException(status_code=403, detail="Invalid terminal API key")
 
 

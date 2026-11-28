@@ -149,31 +149,6 @@ export function SessionArtifactsView({
     }
   }, [taskIds])
 
-  // Initial load
-  useEffect(() => {
-    void loadAllArtifacts()
-  }, [loadAllArtifacts])
-
-  // Refresh signal
-  useEffect(() => {
-    if (refreshSignal && refreshSignal > 0) {
-      void loadAllArtifacts()
-    }
-  }, [refreshSignal, loadAllArtifacts])
-
-  // Handle openFilePath prop (from chat link clicks)
-  useEffect(() => {
-    if (!openFilePath) return
-    // Find which task has this file
-    for (const [taskId, files] of Object.entries(artifactsByTask)) {
-      const found = files.find((f) => f.name === openFilePath || f.path === openFilePath)
-      if (found) {
-        void viewFile(taskId, found.path)
-        return
-      }
-    }
-  }, [openFilePath, artifactsByTask]) // eslint-disable-line react-hooks/exhaustive-deps
-
   const viewFile = useCallback(async (taskId: string, path: string) => {
     const shortId = taskId.slice(0, 8)
     setSelectedFile({ taskId, path })
@@ -191,6 +166,41 @@ export function SessionArtifactsView({
       setFileLoading(false)
     }
   }, [])
+
+  // Initial load
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadAllArtifacts()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [loadAllArtifacts])
+
+  // Refresh signal
+  useEffect(() => {
+    if (refreshSignal && refreshSignal > 0) {
+      const timer = setTimeout(() => {
+        void loadAllArtifacts()
+      }, 0)
+      return () => clearTimeout(timer)
+    }
+    return undefined
+  }, [refreshSignal, loadAllArtifacts])
+
+  // Handle openFilePath prop (from chat link clicks)
+  useEffect(() => {
+    if (!openFilePath) return
+    // Find which task has this file
+    for (const [taskId, files] of Object.entries(artifactsByTask)) {
+      const found = files.find((f) => f.name === openFilePath || f.path === openFilePath)
+      if (found) {
+        const timer = setTimeout(() => {
+          void viewFile(taskId, found.path)
+        }, 0)
+        return () => clearTimeout(timer)
+      }
+    }
+    return undefined
+  }, [openFilePath, artifactsByTask, viewFile])
 
   const downloadFile = useCallback((taskId: string, path: string) => {
     const shortId = taskId.slice(0, 8)
@@ -228,8 +238,8 @@ export function SessionArtifactsView({
     return (
       <EmptyState
         icon="📁"
-        title="Chưa có files nào"
-        description="Task này chưa tạo file nào"
+        title="No files yet"
+        description="This task has not created any files yet"
       />
     )
   }

@@ -1,5 +1,5 @@
 /* frontend/src/styles/document-theme.css
-   Font tiếng Việt cho document preview, khớp app/documents/theme/theme.css. */
+   Typography for document preview, aligned with app/documents/theme/theme.css. */
 @font-face { font-family: "Noto Sans"; src: url("/fonts/NotoSans-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "Noto Sans"; src: url("/fonts/NotoSans-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "Noto Sans"; src: url("/fonts/NotoSans-Italic.ttf") format("truetype"); font-weight: 400; font-style: italic; font-display: swap; }

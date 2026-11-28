@@ -1,53 +1,39 @@
-# Spec — B1: Authorization gate must not depend on the LLM it protects against
+# Spec — B1: Authorization Gate Must Not Depend on the LLM It Protects Against
 
-**Ngày:** 2026-06-19 · **Branch:** `fix/authz-gate-independent-offensive-b1`
-**Nguồn:** code review của Gói 3 (C2), finding IMPORTANT #3.
+**Date:** 2026-06-19 · **Branch:** `fix/authz-gate-independent-offensive-b1`
+**Source:** Code review of Batch 3 (C2), IMPORTANT finding #3
 
-## 1. Vấn đề
-`pipeline.py::_check_authorization` tính `is_offensive = (task_type == "security")` rồi
-`return None` ngay nếu không phải security. `task_type` do **LLM orchestrator phân loại** —
-chính tầng đã thất bại trong task `4c05b7ff`. Nếu LLM gọi một task tấn công thật là
-"general"/"intelligence", authorization gate **bị bỏ qua hoàn toàn**.
+## 1. Problem
+`pipeline.py::_check_authorization` computes `is_offensive = (task_type == "security")` and returns `None` immediately for any other type. Because `task_type` is produced by the **LLM orchestrator** — the very layer that misclassified task `4c05b7ff` — an offensive task mislabeled as `"general"` or `"intelligence"` bypasses the authorization gate completely.
 
-Đây vi phạm nguyên tắc: **một safety gate không được phụ thuộc vào thứ nó bảo vệ chống lại.**
-(Phép loại suy: sandbox/permission của Claude Code chạy độc lập trên tool-call, không hỏi
-LLM "lệnh này có nguy hiểm không" rồi mới chặn.)
+This violates a fundamental security rule: **a safety gate must never rely solely on the component it guards against.**
 
-## 2. Thiết kế (defense-in-depth, không thay LLM bằng keyword-soup)
-LLM **vẫn là tầng phân loại chính** (semantic, đa ngôn ngữ — tin khi nó fire). Thêm một
-**backstop độc lập, format/signal-based** để bắt khi LLM phân loại sai:
+## 2. Design (Defense-in-Depth Backstop)
+Keep the LLM as the primary semantic classifier, and add an independent **format/signal-based backstop** to catch misclassifications:
 
 ```python
 # authorization_gate.py (pure)
 def detect_offensive_intent(message: str) -> bool:
-    """Backstop, KHÔNG phải primary classifier. True khi message chứa tín hiệu
-    hành động tấn công TRỰC TIẾP, rõ ràng (đa ngôn ngữ, có biên giới từ)."""
+    """Secondary safety backstop (not the primary classifier). Returns True when the
+    message contains explicit hands-on offensive signals across supported languages."""
 ```
-Signal list **HẸP và rõ ràng** — chỉ hành động hands-on offensive (exploit, privilege
-escalation, RCE, gain shell, pwn, leo thang đặc quyền, khai thác lỗ hổng, chiếm quyền…),
-KHÔNG gồm từ mơ hồ ("test"/"attack" đơn lẻ) hay động từ thụ động (monitor/investigate/audit/
-OSINT) để không chặn nhầm OSINT/defensive.
 
-`_check_authorization`:
+The signal set stays **narrow and explicit** — covering direct active-exploitation actions (exploit execution, privilege escalation, RCE, shell acquisition, host takeover) while excluding ambiguous words (`test`, standalone `attack`) and passive verbs (`monitor`, `investigate`, `audit`, `OSINT`) to avoid blocking legitimate defensive or research queries.
+
+In `_check_authorization`:
 ```python
 is_offensive = (task_type == "security") or detect_offensive_intent(message)
 ```
-Vì `requires_authorization` CHỈ block khi `target_class == REAL_PUBLIC_INFRA`, backstop
-KHÔNG ảnh hưởng lab/CTF/private/no-target — chỉ bắt đúng case "tấn công thật + hạ tầng public
-thật" mà LLM gọi sai loại.
 
-## 3. Cân nhắc / tradeoff (trung thực)
-- CLAUDE.md cảnh báo tránh keyword-matching làm giải pháp CHÍNH. Ở đây nó là **safety net thứ
-  cấp**, không thay LLM. Bất đối xứng thiệt hại biện minh cho net bảo thủ: false-negative =
-  tấn công trái phép (thảm hoạ); false-positive = user set `ALLOW_LIVE_OFFENSIVE=1` (rẻ).
-- Signal list giữ HẸP để giảm false-positive; OSINT/defensive verbs bị loại tường minh.
+Because `requires_authorization` ONLY blocks when `target_class == REAL_PUBLIC_INFRA`, the backstop never affects labs, CTFs, private ranges, or non-infrastructure tasks.
 
-## 4. Verify
-- TDD: test pure `detect_offensive_intent` (fire trên offensive thật đa ngôn ngữ; KHÔNG fire
-  trên OSINT/defensive/benign); test `_check_authorization` chặn live-attack-misclassified-as-general,
-  vẫn cho qua OSINT-on-public + general-no-target.
-- Full suite phải xanh (baseline 557). Không regression.
+## 3. Trade-Offs
+- While keyword matching should not be the primary classifier, it is justified here as a conservative secondary safety net: a false negative permits unauthorized live exploitation, whereas a false positive only requires setting `ALLOW_LIVE_OFFENSIVE=1`.
+- Keeping the signal list tight and explicitly excluding passive/defensive verbs minimizes false positives.
 
-## 5. Ngoài phạm vi
-- IPv6/integer-IP target (reviewer MINOR) — cân nhắc làm cùng nếu rủi ro thấp.
-- A5/A6/A7/A8 — gói sau.
+## 4. Verification
+- TDD: unit-test `detect_offensive_intent` on explicit offensive prompts vs passive OSINT/defensive/benign prompts; test `_check_authorization` blocking live offensive requests misclassified as `"general"` while allowing public OSINT and general non-target tasks.
+- Full test suite green (baseline 557), zero regressions.
+
+## 5. Out of Scope
+- IPv6 / integer-encoded IP parsing and A5/A6/A7/A8 are addressed in follow-up specs.

@@ -1,7 +1,7 @@
 """
 Nexus - Dev Server Manager.
 
-Quản lý lifecycle của dev servers cho project preview:
+Manages dev server lifecycles for live project previews:
 start/stop, dynamic port allocation, health checks,
 log capture, auto-restart on crash.
 """
@@ -43,12 +43,12 @@ class _ServerProcess:
 
 
 class DevServerManager:
-    """Quản lý lifecycle của dev servers cho project preview.
+    """Manages dev server lifecycles for live project previews.
 
     Features:
         - Start/stop dev servers (vite, next, uvicorn, flask, etc.)
         - Dynamic port allocation (19000-19024 frontend, 19025-19049 backend)
-        - Health check với retry
+        - Health checks with retry
         - Log capture cho error detection
         - Auto-restart on crash
 
@@ -96,7 +96,7 @@ class DevServerManager:
         """Start dev server cho project.
 
         Args:
-            project_path: Absolute hoặc relative path tới project dir.
+            project_path: Absolute or relative path to the project directory.
             tech: Technology identifier (``vite``, ``next``, ``fastapi``,
                 ``flask``, ``express``).
             port: Desired port. ``0`` → auto-allocate from range.
@@ -106,8 +106,8 @@ class DevServerManager:
             :class:`ServerInfo` with url, port, server_id.
 
         Raises:
-            RuntimeError: Nếu không thể allocate port hoặc server
-                không ready sau timeout.
+            RuntimeError: If a port cannot be allocated or the server
+                does not become ready before timeout.
         """
         # 1. Validate and allocate port
         tech_type = self._TECH_CATEGORY.get(tech, "frontend")
@@ -235,7 +235,7 @@ class DevServerManager:
         return True
 
     async def stop_all(self) -> int:
-        """Stop tất cả servers.
+        """Stop all managed dev servers.
 
         Returns:
             Count of servers stopped.
@@ -270,7 +270,7 @@ class DevServerManager:
     async def get_server_logs(
         self, server_id: str, lines: int = 50
     ) -> str:
-        """Lấy recent logs từ server stdout/stderr.
+        """Return recent logs from server stdout/stderr.
 
         Args:
             server_id: ID of the server.
@@ -286,7 +286,7 @@ class DevServerManager:
         return "\n".join(recent)
 
     async def restart_server(self, server_id: str) -> ServerInfo:
-        """Stop rồi start lại server.
+        """Restart a managed dev server.
 
         Raises:
             RuntimeError: If server not found or restart fails.
@@ -306,12 +306,12 @@ class DevServerManager:
         return await self.start_server(project_path, tech, port)
 
     def get_server(self, server_id: str) -> ServerInfo | None:
-        """Lấy info của server, hoặc ``None`` nếu không tồn tại."""
+        """Return server metadata, or ``None`` if not found."""
         sp = self._servers.get(server_id)
         return sp.info if sp else None
 
     def list_servers(self) -> list[ServerInfo]:
-        """List tất cả active servers."""
+        """List all active managed dev servers."""
         return [sp.info for sp in self._servers.values()]
 
     # ------------------------------------------------------------------

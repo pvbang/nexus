@@ -1,10 +1,10 @@
 """
 Nexus - Hermes Agent Tools (IN-PROCESS).
 
-All Hermes capabilities chạy trực tiếp trong Nexus process — KHÔNG CẦN
-subprocess, KHÔNG CẦN cài thêm bất kỳ package nào.
+All Hermes capabilities execute directly inside the Nexus process — NO
+subprocesses or extra external packages required.
 
-Sử dụng Nexus infrastructure sẵn có:
+Leverages existing Nexus infrastructure:
 - Terminal: asyncio.create_subprocess_shell (local) + optional Hermes backends
 - Agent Chat: Nexus LLMClient (multi-provider)
 - Code Edit: Nexus LLMClient + file I/O

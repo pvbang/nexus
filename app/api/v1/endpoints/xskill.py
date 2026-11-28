@@ -2,9 +2,9 @@
 Nexus - XSkill Endpoints (Continual Learning).
 
 Endpoints:
-- GET  /stats           — Thống kê knowledge base
-- GET  /skills          — Liệt kê skills
-- GET  /experiences     — Liệt kê experiences
+- GET  /stats           — Knowledge base statistics
+- GET  /skills          — List learned skills
+- GET  /experiences     — List learned experiences
 - POST /retrieve        — Retrieve knowledge cho task
 - POST /trajectory/compress  — Compress raw trajectory (Phase 5b)
 - POST /trajectory/critique  — Critique trajectory quality (Phase 5b)
@@ -93,7 +93,7 @@ class ProcessRequest(BaseModel):
 async def xskill_stats(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Thống kê XSkill knowledge base."""
+    """Return XSkill knowledge base statistics."""
     engine = ContinualLearningEngine(db)
     return await engine.get_stats()
 
@@ -103,7 +103,7 @@ async def list_skills(
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Liệt kê tất cả skills đã học."""
+    """List all learned skills."""
     engine = ContinualLearningEngine(db)
     return await engine.skill_builder.list_all(limit=limit)
 
@@ -113,7 +113,7 @@ async def list_experiences(
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Liệt kê tất cả experiences đã học."""
+    """List all recorded experiences."""
     engine = ContinualLearningEngine(db)
     return await engine.experience_mgr.list_all(limit=limit)
 
@@ -198,7 +198,7 @@ async def delete_skill(
     skill_id: str,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Xóa một skill khỏi knowledge base."""
+    """Delete a skill from the knowledge base."""
     from app.models.database import SkillModel
     from sqlalchemy import select
 
@@ -224,7 +224,7 @@ async def delete_experience(
     experience_id: str,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Xóa một experience khỏi knowledge base."""
+    """Delete an experience from the knowledge base."""
     from app.models.database import ExperienceModel
     from sqlalchemy import select
 
@@ -250,7 +250,7 @@ async def retrieve_knowledge(
     task_description: str,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Preview: xem knowledge nào sẽ được retrieve cho task."""
+    """Preview which knowledge entries will be retrieved for a task."""
     engine = ContinualLearningEngine(db)
     return await engine.retrieve_knowledge(task_description)
 
@@ -263,9 +263,9 @@ async def compress_trajectory(
     body: CompressRequest,
 ) -> dict[str, Any]:
     """
-    Compress raw trajectory thành structured TrajectoryRecord.
+    Compress a raw execution trajectory into a structured TrajectoryRecord.
 
-    Không cần DB — chỉ xử lý data locally.
+    Stateless — processes trajectory data in memory without DB writes.
     Returns: compressed record metrics, key decisions, tools, markdown report.
     """
     compressor = TrajectoryCompressor()
@@ -324,7 +324,7 @@ async def process_trajectory(
     """
     Full pipeline: compress → critique → extract experience.
 
-    Nếu trajectory đạt quality threshold, tự động extract experiences vào DB.
+    If the trajectory meets the quality threshold, automatically persists extracted experiences to DB.
     """
     engine = ContinualLearningEngine(db)
 

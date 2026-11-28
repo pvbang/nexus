@@ -148,7 +148,7 @@ def _resolve_model(requested: str) -> str:
     ``"nexus-agent"`` → agent LLM.
     Otherwise pass through to core LLM.
     """
-    if requested in ("nexus", "nexus-core", "mekongai-nexus"):
+    if requested in ("nexus", "nexus-core", "nexus-orchestrator"):
         return "core"
     if requested in ("nexus-agent", "nexus-fast"):
         return "agent"

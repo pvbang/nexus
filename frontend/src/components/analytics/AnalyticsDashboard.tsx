@@ -288,13 +288,12 @@ function DonutChart({ data }: DonutChartProps) {
   const outerR = 42
   const innerR = 28
 
-  // Build arc segments
-  let currentAngle = -90 // Start from top
+  // Build arc segments without mutating outer variables during render
   const segments = data.map((d, i) => {
     const angle = (d.tokens / total) * 360
-    const startAngle = currentAngle
-    const endAngle = currentAngle + angle
-    currentAngle = endAngle
+    const prevTokens = data.slice(0, i).reduce((sum, item) => sum + item.tokens, 0)
+    const startAngle = -90 + (prevTokens / total) * 360
+    const endAngle = startAngle + angle
 
     const startRad = (startAngle * Math.PI) / 180
     const endRad = (endAngle * Math.PI) / 180

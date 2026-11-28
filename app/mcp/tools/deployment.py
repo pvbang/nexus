@@ -230,7 +230,7 @@ def pre_deploy_check(workspace_path: str) -> tuple[bool, list[str]]:
 
 
 async def handle_docker_build(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Build Docker image từ Dockerfile trong workspace."""
+    """Build a Docker image from a Dockerfile in the workspace."""
     logger.warning("deprecated_tool_called", tool="deploy_docker_build", replacement="docker_build")
     dockerfile = params.get("dockerfile", "Dockerfile")
     image_name = params.get("image_name", f"nexus-app-{datetime.now().strftime('%Y%m%d%H%M%S')}")
@@ -251,7 +251,7 @@ async def handle_docker_build(params: dict[str, Any], **kwargs: Any) -> dict[str
 
 
 async def handle_docker_deploy(params: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
-    """Deploy service bằng docker-compose hoặc docker run."""
+    """Deploy a service using docker-compose or docker run."""
     logger.warning("deprecated_tool_called", tool="docker_deploy", replacement="docker_compose_up")
     mode = params.get("mode", "compose")
     compose_file = params.get("compose_file", "docker-compose.yml")

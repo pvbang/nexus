@@ -155,7 +155,11 @@ export function ThinkingDisplay({
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            isExpanded ? handleCollapse() : handleExpand()
+            if (isExpanded) {
+              handleCollapse()
+            } else {
+              handleExpand()
+            }
           }
         }}
         aria-expanded={isExpanded}

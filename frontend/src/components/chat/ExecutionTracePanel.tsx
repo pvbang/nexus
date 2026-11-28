@@ -62,7 +62,7 @@ import type {
 function SmartContent({ value, className }: { value: unknown; className?: string }) {
   const [mode, setMode] = useState<'pretty' | 'raw'>('pretty')
   if (value === null || value === undefined || value === '') {
-    return <span className="text-gray-400 italic text-[11px]">(trống)</span>
+    return <span className="text-gray-400 italic text-[11px]">(empty)</span>
   }
   const isStr = typeof value === 'string'
   let parsed: unknown = value
@@ -131,7 +131,7 @@ function ThinkingEventCard({ event, expanded, onToggle, onMaximize }: {
         <div className="flex-1 min-w-0 cursor-pointer" onClick={onToggle}>
             <div className="flex items-center gap-2">
                 <span className="text-[12px] font-bold text-gray-800">{event.agent_name}</span>
-                <span className="text-[10px] text-purple-500 font-medium">{event.agent_role === 'response' ? 'tổng hợp kết quả...' : (event as any).action === 'discussion' ? 'Discussion Response' : 'đang suy nghĩ...'}</span>
+                <span className="text-[10px] text-purple-500 font-medium">{event.agent_role === 'response' ? 'synthesizing result...' : (event as any).action === 'discussion' ? 'Discussion Response' : 'thinking...'}</span>
             </div>
             {!expanded && (
                 <p className="text-[11px] text-gray-500 truncate mt-0.5">{event.content.slice(0, 100)}</p>
@@ -211,7 +211,7 @@ function ToolEventCard({ event, onOpenDetail }: {
   // Preview text for collapsed state
   const outputPreview = output
     ? (typeof output === 'string' ? output : JSON.stringify(output)).slice(0, 100)
-    : isPending ? 'đang chạy...' : '—'
+    : isPending ? 'running...' : '—'
 
   return (
     <div
@@ -252,7 +252,7 @@ function ToolEventCard({ event, onOpenDetail }: {
                    {execTime < 1000 ? `${execTime}ms` : `${(execTime / 1000).toFixed(1)}s`}
                  </span>
                )}
-               {isError && <span className="text-[9px] font-bold text-red-500 bg-red-50 px-1 rounded">LỖI</span>}
+               {isError && <span className="text-[9px] font-bold text-red-500 bg-red-50 px-1 rounded">ERR</span>}
                {isCompleted && !isError && <CheckCircle className="w-3 h-3 text-emerald-500" />}
            </div>
            {!expanded && (
@@ -263,7 +263,7 @@ function ToolEventCard({ event, onOpenDetail }: {
             <button
               onClick={(e) => { e.stopPropagation(); onOpenDetail(event) }}
               className="p-1 rounded-md hover:bg-gray-100 text-gray-400"
-              title="Xem đầy đủ"
+              title="View full details"
             >
               <Maximize2 className="w-3 h-3" />
             </button>
@@ -289,7 +289,7 @@ function ToolEventCard({ event, onOpenDetail }: {
              </section>
            )}
            {!output && !params && (
-             <p className="text-[11px] text-gray-400 italic">Không có dữ liệu chi tiết</p>
+             <p className="text-[11px] text-gray-400 italic">No detailed data</p>
            )}
         </div>
       )}
@@ -318,18 +318,18 @@ function SwarmRoundCard({ event, onOpenDetail }: { event: SwarmRoundEvent; onOpe
         </div>
         <div className="flex-1 min-w-0">
           <h3 className="text-[13px] font-bold text-violet-900 leading-none">
-            Vòng thảo luận {event.round}/{event.total_rounds}
+            Debate Round {event.round}/{event.total_rounds}
           </h3>
           <p className="text-[10px] text-violet-500 mt-1 font-medium">
-            {event.proposals.length} kiến nghị • {event.rebuttals?.length || 0} phản biện
-            {hasVerdict && ` • ${event.verdict?.verdict === 'resolved' ? '✅ Đã kết luận' : '🔄 Tiếp tục'}`}
+            {event.proposals.length} proposals • {event.rebuttals?.length || 0} rebuttals
+            {hasVerdict && ` • ${event.verdict?.verdict === 'resolved' ? '✅ Resolved' : '🔄 Continuing'}`}
           </p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={(e) => { e.stopPropagation(); onOpenDetail(event) }}
             className="p-1 rounded-md hover:bg-violet-100 text-violet-400"
-            title="Xem đầy đủ"
+            title="View full details"
           >
             <Maximize2 className="w-3 h-3" />
           </button>
@@ -349,7 +349,7 @@ function SwarmRoundCard({ event, onOpenDetail }: { event: SwarmRoundEvent; onOpe
           {hasProposals && (
             <section className="mt-2">
               <div className="text-[9px] font-bold text-violet-500 uppercase mb-1.5 flex items-center gap-1">
-                <MessageSquare className="w-2.5 h-2.5" /> Kiến nghị ({event.proposals.length})
+                <MessageSquare className="w-2.5 h-2.5" /> Proposals ({event.proposals.length})
               </div>
               <div className="space-y-2">
                 {event.proposals.map((proposal, idx) => (
@@ -376,7 +376,7 @@ function SwarmRoundCard({ event, onOpenDetail }: { event: SwarmRoundEvent; onOpe
           {hasRebuttals && (
             <section>
               <div className="text-[9px] font-bold text-orange-500 uppercase mb-1.5 flex items-center gap-1">
-                <Shield className="w-2.5 h-2.5" /> Phản biện ({event.rebuttals!.length})
+                <Shield className="w-2.5 h-2.5" /> Rebuttals ({event.rebuttals!.length})
               </div>
               <div className="space-y-2">
                 {event.rebuttals!.map((rebuttal, idx) => (
@@ -396,11 +396,11 @@ function SwarmRoundCard({ event, onOpenDetail }: { event: SwarmRoundEvent; onOpe
             <div className="bg-white/80 border border-violet-100 rounded-lg p-2.5">
               <div className="flex items-center gap-1.5 text-violet-800 font-bold text-[11px] mb-1">
                 <Zap className="w-3 h-3 text-amber-500 fill-amber-500" />
-                Phán quyết: {event.verdict!.winner || (event.verdict!.verdict === 'resolved' ? 'Đồng thuận' : 'Đang thống nhất')}
+                Verdict: {event.verdict!.winner || (event.verdict!.verdict === 'resolved' ? 'Consensus' : 'Converging')}
               </div>
               {event.verdict!.synthesis && (
                 <p className="text-[11px] text-gray-700 leading-relaxed whitespace-pre-wrap mt-1">
-                  <span className="font-semibold text-violet-600">Tổng hợp: </span>{event.verdict!.synthesis}
+                  <span className="font-semibold text-violet-600">Synthesis: </span>{event.verdict!.synthesis}
                 </p>
               )}
               {event.verdict!.reasoning && (
@@ -413,7 +413,7 @@ function SwarmRoundCard({ event, onOpenDetail }: { event: SwarmRoundEvent; onOpe
 
           {/* No content state */}
           {!hasProposals && !hasRebuttals && !hasVerdict && (
-            <p className="text-[11px] text-violet-400 italic py-2">Đang chờ dữ liệu thảo luận...</p>
+            <p className="text-[11px] text-violet-400 italic py-2">Waiting for debate data...</p>
           )}
         </div>
       )}
@@ -423,7 +423,7 @@ function SwarmRoundCard({ event, onOpenDetail }: { event: SwarmRoundEvent; onOpe
         <div className="px-3 pb-2.5">
           <div className="bg-white/80 border border-violet-100 rounded-lg p-2.5">
             <div className="flex items-center gap-1.5 text-violet-800 font-bold text-[11px] mb-1">
-              <Zap className="w-3 h-3 text-amber-500 fill-amber-500" /> Phán quyết: {event.verdict!.winner || 'Đồng thuận'}
+              <Zap className="w-3 h-3 text-amber-500 fill-amber-500" /> Verdict: {event.verdict!.winner || 'Consensus'}
             </div>
             <p className="text-[11px] text-gray-700 leading-relaxed italic line-clamp-2">{event.verdict!.reasoning || event.verdict!.synthesis}</p>
           </div>
@@ -445,11 +445,11 @@ function TraceDetailModal({ event, onClose }: { event: ExecutionEvent; onClose: 
     return () => window.removeEventListener('keydown', handler)
   }, [onClose])
 
-  let title = 'Chi tiết sự kiện'
+  let title = 'Event Details'
   let content: React.ReactNode = null
 
   if (event.type === 'thinking') {
-    title = `💭 Nội dung suy nghĩ — ${event.agent_name}`
+    title = `💭 Reasoning — ${event.agent_name}`
     content = (
       <div className="space-y-4">
         <div className="flex items-center gap-2 text-[12px] text-gray-500">
@@ -461,7 +461,7 @@ function TraceDetailModal({ event, onClose }: { event: ExecutionEvent; onClose: 
         </div>
         <section>
           <div className="text-[11px] font-bold text-gray-500 uppercase mb-2 flex items-center gap-1">
-            <Brain className="w-3.5 h-3.5" /> Nội dung
+            <Brain className="w-3.5 h-3.5" /> Content
           </div>
           <SmartContent value={event.content} className="p-3 bg-purple-50/30 rounded-xl border border-purple-100" />
         </section>
@@ -491,7 +491,7 @@ function TraceDetailModal({ event, onClose }: { event: ExecutionEvent; onClose: 
             "text-[10px] px-2 py-0.5 rounded-full font-bold",
             isError ? "bg-red-100 text-red-700" : isCompleted ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
           )}>
-            {isError ? '❌ Lỗi' : isCompleted ? '✅ Hoàn thành' : '⏳ Đang chạy'}
+            {isError ? '❌ Error' : isCompleted ? '✅ Completed' : '⏳ Running'}
           </span>
         </div>
 
@@ -526,7 +526,7 @@ function TraceDetailModal({ event, onClose }: { event: ExecutionEvent; onClose: 
         )}
 
         {!event.params && event.output === undefined && (
-          <p className="text-[12px] text-gray-400 italic">Không có dữ liệu chi tiết cho tool call này.</p>
+          <p className="text-[12px] text-gray-400 italic">No detailed payload available for this tool call.</p>
         )}
       </div>
     )
@@ -545,25 +545,25 @@ function TraceDetailModal({ event, onClose }: { event: ExecutionEvent; onClose: 
             <SmartContent value={event.system_prompt} className="p-3 bg-blue-50/30 rounded-xl border border-blue-100" />
           </section>
         ) : (
-          <p className="text-gray-400 italic text-[12px]">Không có system prompt</p>
+          <p className="text-gray-400 italic text-[12px]">No system prompt</p>
         )}
       </div>
     )
   } else if (event.type === 'swarm_round') {
-    title = `🗣️ Vòng thảo luận ${event.round}/${event.total_rounds}`
+    title = `🗣️ Debate Round ${event.round}/${event.total_rounds}`
     content = (
       <div className="space-y-5">
         {/* Summary */}
         <div className="flex items-center gap-3 text-[12px] text-violet-600 bg-violet-50/50 p-3 rounded-xl border border-violet-100">
           <Users className="w-4 h-4" />
-          <span>{event.proposals.length} kiến nghị • {event.rebuttals?.length || 0} phản biện</span>
+          <span>{event.proposals.length} proposals • {event.rebuttals?.length || 0} rebuttals</span>
         </div>
 
         {/* Proposals */}
         {event.proposals.length > 0 && (
           <section>
             <div className="text-[11px] font-bold text-violet-600 uppercase mb-2 flex items-center gap-1">
-              <MessageSquare className="w-3.5 h-3.5" /> Kiến nghị
+              <MessageSquare className="w-3.5 h-3.5" /> Proposals
             </div>
             <div className="space-y-3">
               {event.proposals.map((p, i) => (
@@ -586,7 +586,7 @@ function TraceDetailModal({ event, onClose }: { event: ExecutionEvent; onClose: 
         {(event.rebuttals?.length || 0) > 0 && (
           <section>
             <div className="text-[11px] font-bold text-orange-600 uppercase mb-2 flex items-center gap-1">
-              <Shield className="w-3.5 h-3.5" /> Phản biện
+              <Shield className="w-3.5 h-3.5" /> Rebuttals
             </div>
             <div className="space-y-3">
               {event.rebuttals!.map((r, i) => (
@@ -603,24 +603,24 @@ function TraceDetailModal({ event, onClose }: { event: ExecutionEvent; onClose: 
         {event.verdict && (
           <section>
             <div className="text-[11px] font-bold text-amber-600 uppercase mb-2 flex items-center gap-1">
-              <Zap className="w-3.5 h-3.5 fill-amber-500" /> Phán quyết
+              <Zap className="w-3.5 h-3.5 fill-amber-500" /> Verdict
             </div>
             <div className="bg-amber-50/30 border border-amber-200 rounded-xl p-3 space-y-2">
               {event.verdict.winner && (
-                <p className="text-[12px]"><strong className="text-amber-700">Người thắng:</strong> {event.verdict.winner}</p>
+                <p className="text-[12px]"><strong className="text-amber-700">Winner:</strong> {event.verdict.winner}</p>
               )}
               {event.verdict.verdict && (
-                <p className="text-[12px]"><strong className="text-amber-700">Kết quả:</strong> {event.verdict.verdict}</p>
+                <p className="text-[12px]"><strong className="text-amber-700">Outcome:</strong> {event.verdict.verdict}</p>
               )}
               {event.verdict.synthesis && (
                 <div>
-                  <p className="text-[11px] font-semibold text-violet-600 mb-1">Tổng hợp:</p>
+                  <p className="text-[11px] font-semibold text-violet-600 mb-1">Synthesis:</p>
                   <p className="text-[11px] text-gray-700 leading-relaxed whitespace-pre-wrap">{event.verdict.synthesis}</p>
                 </div>
               )}
               {event.verdict.reasoning && (
                 <div>
-                  <p className="text-[11px] font-semibold text-gray-600 mb-1">Lý do:</p>
+                  <p className="text-[11px] font-semibold text-gray-600 mb-1">Reasoning:</p>
                   <p className="text-[11px] text-gray-600 leading-relaxed italic whitespace-pre-wrap">{event.verdict.reasoning}</p>
                 </div>
               )}
@@ -712,8 +712,8 @@ export function ExecutionTracePanel({ events, isActive, onClear }: ExecutionTrac
         <div className="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center mb-4 border border-gray-100">
           <Sparkles className="w-8 h-8 text-gray-300" />
         </div>
-        <h4 className="text-[14px] font-bold text-gray-600">Trình theo dõi thực thi</h4>
-        <p className="text-[11px] text-gray-400 mt-2 max-w-[200px]">Các sự kiện tư duy, sử dụng công cụ của Agent sẽ xuất hiện ở đây theo thời gian thực.</p>
+        <h4 className="text-[14px] font-bold text-gray-600">Execution Trace</h4>
+        <p className="text-[11px] text-gray-400 mt-2 max-w-[200px]">Agent reasoning and tool execution events will appear here in real time.</p>
       </div>
     )
   }
@@ -726,13 +726,13 @@ export function ExecutionTracePanel({ events, isActive, onClear }: ExecutionTrac
       {/* Header */}
       <div className="flex items-center justify-between px-3.5 py-3 border-b border-gray-100 bg-white/80 backdrop-blur-md sticky top-0 z-10">
         <div className="flex items-center gap-2">
-            <span className="text-[13px] font-bold text-gray-800">Hoạt động</span>
-            {isActive && <span className="flex items-center gap-1.5 px-2 py-0.5 bg-emerald-50 text-emerald-600 text-[9px] font-bold rounded-full border border-emerald-100 animate-in fade-in zoom-in duration-300"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Trực tiếp</span>}
+            <span className="text-[13px] font-bold text-gray-800">Activity</span>
+            {isActive && <span className="flex items-center gap-1.5 px-2 py-0.5 bg-emerald-50 text-emerald-600 text-[9px] font-bold rounded-full border border-emerald-100 animate-in fade-in zoom-in duration-300"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Live</span>}
             <span className="text-[10px] text-gray-400 font-medium">({events.length})</span>
         </div>
         <div className="flex items-center gap-1.5">
            <button onClick={() => setShowAll(!showAll)} className={cn("px-2 py-1 rounded-lg text-[10px] font-bold transition-all", showAll ? "bg-blue-600 text-white shadow-sm" : "bg-gray-100 text-gray-500 hover:bg-gray-200")}>
-              {showAll ? 'Tất cả' : 'Thu gọn'}
+              {showAll ? 'All' : 'Compact'}
            </button>
            {onClear && <button onClick={onClear} className="p-1 text-gray-300 hover:text-gray-500 transition-colors"><RefreshCw className="w-3.5 h-3.5" /></button>}
         </div>
@@ -774,7 +774,7 @@ export function ExecutionTracePanel({ events, isActive, onClear }: ExecutionTrac
                      <div className="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center text-white"><Bot className="w-3.5 h-3.5" /></div>
                      <div className="flex-1 min-w-0">
                          <div className="flex items-center gap-2"><span className="text-[12px] font-bold text-blue-900">{event.agent_name}</span> <span className="text-[9px] px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded-full font-bold">{event.agent_role}</span></div>
-                         <p className="text-[10px] text-blue-500 font-medium italic">Agent mới đã tham gia hệ thống</p>
+                         <p className="text-[10px] text-blue-500 font-medium italic">New agent joined the session</p>
                      </div>
                      {event.system_prompt && <button onClick={(e) => { e.stopPropagation(); setModalEvent(event) }} className="p-1 rounded hover:bg-blue-100 text-blue-400"><Code2 className="w-3 h-3" /></button>}
                 </div>

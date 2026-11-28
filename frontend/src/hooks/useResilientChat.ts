@@ -130,16 +130,17 @@ export function useResilientChat(options: UseResilientChatOptions): UseResilient
   const backgroundCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const onEventRef = useRef(onEvent)
-  onEventRef.current = onEvent
   const onSessionStateRef = useRef(onSessionState)
-  onSessionStateRef.current = onSessionState
   const onConnectionChangeRef = useRef(onConnectionChange)
-  onConnectionChangeRef.current = onConnectionChange
+  const connectWsRef = useRef<() => void>(() => {})
 
-  // Keep sessionId ref in sync
+  // Keep refs in sync
   useEffect(() => {
     sessionIdRef.current = sessionId
-  }, [sessionId])
+    onEventRef.current = onEvent
+    onSessionStateRef.current = onSessionState
+    onConnectionChangeRef.current = onConnectionChange
+  }, [sessionId, onEvent, onSessionState, onConnectionChange])
 
   // ─── Helpers ───────────────────────────────────────────────
 
@@ -516,7 +517,7 @@ export function useResilientChat(options: UseResilientChatOptions): UseResilient
           reconnectAttemptRef.current++
           console.info(`[useResilientChat] Reconnecting in ${delay}ms (attempt ${reconnectAttemptRef.current})`)
           reconnectTimerRef.current = setTimeout(() => {
-            if (mountedRef.current) connectWs()
+            if (mountedRef.current) connectWsRef.current()
           }, delay)
         }
       }
@@ -531,6 +532,10 @@ export function useResilientChat(options: UseResilientChatOptions): UseResilient
 
     ensureFreshTokenAndConnect()
   }, [sessionId, userId, fetchSessionState, getStoredSeq, catchUpEvents, storeSeq, maxReconnectAttempts])
+
+  useEffect(() => {
+    connectWsRef.current = connectWs
+  }, [connectWs])
 
   // ─── Send Message ──────────────────────────────────────────
 
@@ -547,7 +552,7 @@ export function useResilientChat(options: UseResilientChatOptions): UseResilient
       onEventRef.current?.({
         type: 'error',
         error: 'message_too_long',
-        message: `Tin nhắn vượt giới hạn ${MAX_MESSAGE_CHARS.toLocaleString()} ký tự cho phép.`,
+        message: `Message exceeds the ${MAX_MESSAGE_CHARS.toLocaleString()} character limit.`,
       })
       return
     }

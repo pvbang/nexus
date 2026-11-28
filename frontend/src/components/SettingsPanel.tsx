@@ -182,7 +182,7 @@ const NOTIFICATION_TYPE_OPTIONS: ReadonlyArray<{
 ]
 
 export function SettingsPanel() {
-  const { t, locale } = useTranslation()
+  const { t } = useTranslation()
   const theme = usePreferenceStore((s) => s.theme)
   const setTheme = usePreferenceStore((s) => s.setTheme)
   const themePreset = usePreferenceStore((s) => s.themePreset)
@@ -386,7 +386,7 @@ export function SettingsPanel() {
             {t('settings.language')}
           </h3>
           <p className="text-[12px] text-text-muted dark:text-gray-400 mb-3">
-            {locale === 'vi' ? 'Chọn ngôn ngữ hiển thị' : 'Choose display language'}
+            Choose display language
           </p>
           <LanguageSwitcher />
         </section>

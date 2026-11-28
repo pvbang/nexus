@@ -1,10 +1,10 @@
 """
 Nexus - Project Builder Data Models.
 
-Tất cả dataclasses cho Project Builder Pipeline — hệ thống cho phép AI
-tự động build full project (scaffold → code → test → preview → iterate).
+Dataclasses for the Project Builder Pipeline enabling automated
+end-to-end project generation (scaffold → implement → test → preview → iterate).
 
-Sử dụng @dataclass (không Pydantic) ở service layer.
+Uses standard @dataclass models at the service layer.
 """
 
 from __future__ import annotations
@@ -98,7 +98,7 @@ class APISpec:
 class PageSpec:
     """Specification for a page/route.
 
-    screenshot_check: mô tả visual expected cho visual QA.
+    screenshot_check: expected visual description for automated visual QA.
     """
 
     name: str
@@ -115,10 +115,10 @@ class PageSpec:
 
 @dataclass
 class ProjectBlueprint:
-    """Complete project blueprint — đầu ra của planning phase.
+    """Complete project blueprint — output of the planning phase.
 
-    Chứa toàn bộ thông tin cần thiết để scaffold, implement, test, và
-    iterate trên một project.
+    Contains all metadata required to scaffold, implement, test, and
+    iterate on a generated project.
     """
 
     name: str
@@ -168,10 +168,10 @@ class ProjectBlueprint:
         )
 
     def get_files_for_phase(self, phase_index: int) -> list[FileSpec]:
-        """Trả về danh sách FileSpec cho phase cụ thể trong implementation_order.
+        """Return the list of FileSpec entries for a given phase in implementation_order.
 
-        Mỗi phase name trong implementation_order ánh xạ tới components/pages
-        tương ứng. Nếu phase_index ngoài phạm vi → trả về list rỗng.
+        Each phase name maps to matching components and pages.
+        If phase_index is out of bounds, returns an empty list.
         """
         if phase_index < 0 or phase_index >= len(self.implementation_order):
             return []
@@ -179,7 +179,7 @@ class ProjectBlueprint:
         phase_name = self.implementation_order[phase_index].lower()
         files: list[FileSpec] = []
 
-        # Tìm components có file_path match với phase name
+        # Match components whose file_path corresponds to the phase name
         for comp in self.components:
             if comp.file_path and (
                 phase_name in comp.name.lower()
@@ -193,7 +193,7 @@ class ProjectBlueprint:
                     )
                 )
 
-        # Tìm pages match
+        # Match pages
         for page in self.pages:
             if phase_name in page.name.lower():
                 route_path = page.route.strip("/") or "index"
@@ -302,15 +302,15 @@ class IterationState:
     visual_results: list[VisualQAResult] = field(default_factory=list)
 
     def should_continue(self) -> bool:
-        """True nếu chưa đạt quality threshold và còn iterations."""
+        """True while quality is below threshold and iterations remain."""
         if self.iteration_number >= self.max_iterations:
             return False
 
-        # Nếu chưa có visual results → còn cần chạy tiếp
+        # Continue if visual QA has not run yet
         if not self.visual_results:
             return True
 
-        # Kiểm tra average quality score
+        # Check average quality score
         avg_score = sum(v.score for v in self.visual_results) / len(
             self.visual_results
         )
@@ -332,7 +332,7 @@ class ProjectProgress:
     elapsed_seconds: float = 0.0
 
     def completion_pct(self) -> float:
-        """Tính phần trăm hoàn thành dựa trên files written."""
+        """Compute completion percentage based on files written."""
         if self.total_files <= 0:
             return 0.0
         return min(100.0, (self.files_written / self.total_files) * 100.0)
@@ -395,7 +395,7 @@ _EXTENSION_LANGUAGE_MAP: dict[str, str] = {
 
 
 def _guess_language(file_path: str) -> str:
-    """Đoán ngôn ngữ từ file extension."""
+    """Infer programming language from a file extension."""
     for ext, lang in _EXTENSION_LANGUAGE_MAP.items():
         if file_path.endswith(ext):
             return lang

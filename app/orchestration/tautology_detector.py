@@ -363,7 +363,7 @@ def build_suspect_context(scans: dict[str, ScanResult], limit: int = 5) -> str:
     if confirmed:
         lines.append(
             "PROVEN by re-execution: the following metric(s) stayed CONSTANT across "
-            "randomised inputs — they verify NOTHING. Any 'PASS'/'closure'/'đã xác minh' "
+            "randomised inputs — they verify NOTHING. Any 'PASS'/'closure'/'verified' "
             "verdict resting on them is void; the underlying claim is UNVERIFIED:"
         )
         lines.extend(confirmed[:limit])

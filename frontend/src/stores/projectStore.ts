@@ -103,13 +103,13 @@ export interface ProjectState {
 // ============================================================
 
 const DEFAULT_PHASES: BuildPhase[] = [
-  { name: 'blueprint', status: 'pending', description: 'Thiết kế kiến trúc', icon: '📐' },
-  { name: 'scaffold', status: 'pending', description: 'Tạo cấu trúc project', icon: '🏗️' },
-  { name: 'implement', status: 'pending', description: 'Code các file', icon: '💻' },
+  { name: 'blueprint', status: 'pending', description: 'Architecture design', icon: '📐' },
+  { name: 'scaffold', status: 'pending', description: 'Scaffold project structure', icon: '🏗️' },
+  { name: 'implement', status: 'pending', description: 'Implement source files', icon: '💻' },
   { name: 'test', status: 'pending', description: 'Build & Test', icon: '🧪' },
   { name: 'visual_qa', status: 'pending', description: 'Visual QA', icon: '👁️' },
-  { name: 'iterate', status: 'pending', description: 'Tối ưu & Fix', icon: '🔄' },
-  { name: 'deliver', status: 'pending', description: 'Hoàn thành', icon: '🚀' },
+  { name: 'iterate', status: 'pending', description: 'Optimize & fix issues', icon: '🔄' },
+  { name: 'deliver', status: 'pending', description: 'Deliver final build', icon: '🚀' },
 ]
 
 // ============================================================

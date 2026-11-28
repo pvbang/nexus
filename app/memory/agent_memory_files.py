@@ -1,15 +1,15 @@
 """
 Nexus - Agent Memory Files (Claude-code memdir pattern).
 
-Mỗi agent có một thư mục MEMORY riêng:
-- MEMORY.md: ghi chú, preferences, learned patterns
+Each agent maintains a dedicated MEMORY directory:
+- MEMORY.md: notes, preferences, and learned patterns
 - history.jsonl: conversation history archive
-- skills/: skill files agent đã học
+- skills/: learned agent skill files
 
-Pattern từ claude-code memdir/memdir.ts:
+Inspired by per-agent persistent memory directories:
 - Persistent across sessions
-- Auto-loaded vào system prompt
-- Agent tự ghi/đọc qua tools
+- Auto-loaded into the system prompt
+- Agents read/write entries via tools
 """
 
 import json
@@ -29,7 +29,7 @@ class AgentMemoryFiles:
     """
     File-based persistent memory per agent.
 
-    Claude-code pattern: mỗi agent có MEMORY.md + history.
+    Per-agent MEMORY.md and conversation history store.
     """
 
     def __init__(self, agent_id: str, agent_name: str = ""):
@@ -41,12 +41,12 @@ class AgentMemoryFiles:
         self.history_file = self.base_dir / "history.jsonl"
 
     def load_memory_prompt(self) -> str:
-        """Load MEMORY.md content để inject vào system prompt."""
+        """Load MEMORY.md contents for system prompt injection."""
         if not self.memory_file.exists():
             return ""
 
         content = self.memory_file.read_text(encoding="utf-8")
-        # Truncate nếu quá dài (claude-code MAX_ENTRYPOINT_LINES = 200)
+        # Truncate if too long (MAX_ENTRYPOINT_LINES = 200)
         lines = content.strip().split("\n")
         if len(lines) > 200:
             content = "\n".join(lines[:200])
@@ -55,12 +55,12 @@ class AgentMemoryFiles:
         return f"\n## Agent Memory\n{content}\n"
 
     def save_memory(self, content: str):
-        """Ghi/cập nhật MEMORY.md."""
+        """Write or overwrite MEMORY.md."""
         self.memory_file.write_text(content, encoding="utf-8")
         logger.debug("agent_memory_saved", agent_id=self.agent_id)
 
     def append_memory(self, note: str):
-        """Thêm ghi chú vào MEMORY.md."""
+        """Append a note entry to MEMORY.md."""
         existing = ""
         if self.memory_file.exists():
             existing = self.memory_file.read_text(encoding="utf-8")
@@ -70,7 +70,7 @@ class AgentMemoryFiles:
         self.memory_file.write_text(existing + entry, encoding="utf-8")
 
     def append_history(self, role: str, content: str, metadata: Optional[dict] = None):
-        """Append vào history.jsonl (archived conversations)."""
+        """Append an entry to history.jsonl (archived conversations)."""
         entry = {
             "timestamp": datetime.utcnow().isoformat(),
             "role": role,
@@ -81,7 +81,7 @@ class AgentMemoryFiles:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
     def load_recent_history(self, limit: int = 20) -> list[dict[str, Any]]:
-        """Load N entries gần nhất từ history."""
+        """Load the N most recent entries from history."""
         if not self.history_file.exists():
             return []
 
@@ -96,7 +96,7 @@ class AgentMemoryFiles:
         return entries
 
     def get_stats(self) -> dict[str, Any]:
-        """Thống kê memory files."""
+        """Return memory file statistics."""
         memory_size = self.memory_file.stat().st_size if self.memory_file.exists() else 0
         history_lines = 0
         if self.history_file.exists():

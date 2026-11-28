@@ -4,7 +4,7 @@ Deploy projects built by agents to a local dev server and deliver real URLs to u
 
 ## When to Use
 
-- User requests: "deploy", "demo URL", "preview", "chạy thử", "run", "tạo URL cho tôi"
+- User requests: "deploy", "demo URL", "preview", "test run", "run", "create a live URL"
 - After building a project (website, app, API) that needs to be accessible
 
 ## Prerequisites
@@ -135,14 +135,14 @@ PROJECT_BUILDER_BACKEND_PORT_END=8199
 
 ## Example Conversation
 
-User: "Tạo website dạy tiếng Anh và deploy cho tôi URL"
+User: "Build an English learning website and deploy a preview URL"
 
 Agent flow:
 1. Build project (write files, install deps)
 2. `start_dev_server(project_path="english-learning", tech="vite")`
 3. Response: `external_url = "http://192.168.1.100:3100"`
 4. `browser_navigate(url="http://192.168.1.100:3100")` — verify loads
-5. Report to user: "Website đã deploy tại http://192.168.1.100:3100"
+5. Report to user: "Website deployed at http://localhost:3100"
 
 If user needs public internet access:
 6. `expose_port(port=3100)`

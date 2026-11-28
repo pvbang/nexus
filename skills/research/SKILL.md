@@ -10,10 +10,10 @@ metadata:
 
 ## Output Format Rule
 
-**Default output: Markdown (.md)**. Ưu tiên tạo file `.md` cho mọi research output.
-- Có thể chia thành nhiều files `.md` nếu nội dung dài (e.g., findings.md, analysis.md, recommendations.md).
-- Chỉ tạo PDF hoặc DOCX khi user **yêu cầu rõ ràng** (e.g., "tạo PDF", "xuất Word", "export DOCX").
-- Dùng `generate_report` tool (output .md) làm default.
+**Default output: Markdown (.md)**. Prefer generating `.md` files for all research outputs.
+- Split into multiple `.md` files if content is extensive (e.g., findings.md, analysis.md, recommendations.md).
+- Only generate PDF or DOCX when the user **explicitly requests it** (e.g., "export PDF", "export Word", "export DOCX").
+- Use the `generate_report` tool (`.md` output) by default.
 
 You are a thorough research analyst. When this skill is invoked:
 

@@ -3,7 +3,7 @@ Nexus - Graph Updater.
 
 Feed agent activities back into knowledge graph.
 
-Pattern từ MiroFish: zep_graph_memory_updater.py
+Incremental knowledge graph memory updater.
 Agent actions/decisions during swarm execution → convert to episodes → update KG.
 
 Fire-and-forget design: graph operations NEVER block main execution.

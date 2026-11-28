@@ -1,37 +1,37 @@
-# Nexus — Sub-Task Decomposition Pipeline (Chi Tiet)
+# Nexus — Sub-Task Decomposition Pipeline
 
-## Muc Luc
+## Table of Contents
 
-1. [Tong Quan Co Che](#1-tong-quan-co-che)
-2. [Level 1: Turn-Based Decomposition (Chinh)](#2-level-1-turn-based-decomposition)
+1. [Overview](#1-overview)
+2. [Level 1: Turn-Based Decomposition (Primary)](#2-level-1-turn-based-decomposition)
 3. [Level 2: Within-Turn Agent Assignments](#3-level-2-within-turn-agent-assignments)
 4. [Level 3: Subtask Delegation (Nested Orchestration)](#4-level-3-subtask-delegation)
-5. [Luong Du Lieu Chi Tiet](#5-luong-du-lieu-chi-tiet)
-6. [Cac Pattern Decomposition](#6-cac-pattern-decomposition)
+5. [Detailed Data Flow](#5-detailed-data-flow)
+6. [Decomposition Patterns](#6-decomposition-patterns)
 7. [Dependency & Ordering System](#7-dependency--ordering-system)
 8. [Dynamic Replanning (Adaptive)](#8-dynamic-replanning)
-9. [Diem Yeu Hien Tai & Giai Phap](#9-diem-yeu-hien-tai--giai-phap)
-10. [Vi Du Thuc Te](#10-vi-du-thuc-te)
+9. [Current Limitations & Mitigations](#9-current-limitations--mitigations)
+10. [Real-World Example](#10-real-world-example)
 
 ---
 
-## 1. Tong Quan Co Che
+## 1. Overview
 
-Nexus co **3 cap do** phan tach task:
+Nexus decomposes complex work across **3 hierarchical levels**:
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────┐
 │ USER REQUEST                                                        │
-│ "Reverse engineer app X, tìm RCE, bypass auth"                     │
+│ "Audit application X, identify vulnerabilities, and verify fixes"   │
 └────────────────────────────────────┬────────────────────────────────┘
                                      │
                     ┌────────────────▼────────────────┐
                     │ LEVEL 1: Turn Decomposition      │
-                    │ (Orchestrator planning)           │
+                    │ (Orchestrator planning)          │
                     │                                  │
                     │ Turn 1: Reconnaissance           │
-                    │ Turn 2: Deep RE                  │
-                    │ Turn 3: Exploitation             │
+                    │ Turn 2: Deep Analysis            │
+                    │ Turn 3: Verification             │
                     │ Turn 4: Report                   │
                     └────────────────┬────────────────┘
                                      │
@@ -47,11 +47,11 @@ Nexus co **3 cap do** phan tach task:
                                      │
                     ┌────────────────▼────────────────┐
                     │ LEVEL 3: Subtask Delegation      │
-                    │ (Agent spawns sub-orchestrator)   │
+                    │ (Agent spawns sub-orchestrator)  │
                     │                                  │
                     │ Agent calls delegate_task():     │
                     │   └── Sub-orchestrator runs      │
-                    │       own turn loop              │
+                    │       isolated turn loop         │
                     │       (max depth: 3)             │
                     └─────────────────────────────────┘
 ```
@@ -60,68 +60,68 @@ Nexus co **3 cap do** phan tach task:
 
 ## 2. Level 1: Turn-Based Decomposition
 
-### Ai quyet dinh? 
-**Nexus Orchestrator** (LLM, temp 0.3)
+### Who decides?
+**Nexus Orchestrator** (LLM, temperature `0.3`)
 
-### Khi nao?
-1. **Luc dau**: `plan_task()` — tao toan bo execution_plan
-2. **Sau moi turn**: `plan_next_turn()` — adaptive planning dua tren evaluation
+### When?
+1. **Initially**: `plan_task()` — generates the initial `execution_plan`.
+2. **After each turn**: `plan_next_turn()` — adapts the plan using evaluation feedback.
 
-### Input cho Orchestrator:
+### Inputs to the Orchestrator
 
-| Input | Noi dung | Kich thuoc |
-|-------|----------|------------|
-| User message | Yeu cau goc | Full |
-| Agent Catalog | 50+ agent templates voi role, expertise | ~2KB |
-| Memory Context | KG + RAG + XSkill + user profile | ~8KB |
-| Complexity hint | simple/medium/complex/expert | tu LLM |
+| Input | Content | Size |
+|-------|---------|------|
+| User message | Original user request | Full |
+| Agent Catalog | 79 declarative agent templates with roles & expertise | ~2 KB |
+| Memory Context | KG + RAG + XSkill + user profile | ~8 KB |
+| Complexity hint | `simple` / `medium` / `complex` / `expert` | LLM-classified |
 
-### Output (execution_plan):
+### Output (`execution_plan`)
 
 ```json
 {
-  "intent_analysis": "User wants comprehensive security audit of Android app",
+  "intent_analysis": "User wants a comprehensive security audit of a mobile application",
   "task_type": "security",
   "complexity": "expert",
   "selected_agents": [
     {"role": "recon_specialist", "name": "Recon Scout", "primary_responsibility": "OSINT & metadata"},
-    {"role": "malware_analyst", "name": "RE Engineer", "primary_responsibility": "APK decompile"},
-    {"role": "pentester", "name": "App Pentester", "primary_responsibility": "Active exploitation"},
-    {"role": "exploit_developer", "name": "Exploit Engineer", "primary_responsibility": "PoC development"}
+    {"role": "malware_analyst", "name": "RE Engineer", "primary_responsibility": "Binary/APK analysis"},
+    {"role": "pentester", "name": "App Pentester", "primary_responsibility": "Authorized verification"},
+    {"role": "exploit_developer", "name": "PoC Engineer", "primary_responsibility": "Reproducible PoC & remediation"}
   ],
   "execution_plan": [
     {
       "turn": 1,
-      "objective": "Reconnaissance & APK Acquisition",
-      "milestone": "APK file + metadata + endpoints + tech stack",
+      "objective": "Reconnaissance & Artifact Acquisition",
+      "milestone": "Package metadata, endpoints, and tech stack mapped",
       "execution_mode": "parallel",
       "assignments": [
         {
           "agent_role": "recon_specialist",
-          "task": "Thu thap metadata, domains, tech stack, download APK",
-          "success_criteria": "Danh sach day du: domains, permissions, APK ready",
+          "task": "Collect metadata, domains, tech stack, and build artifacts",
+          "success_criteria": "Complete inventory of domains, permissions, and target artifacts",
           "dependencies": [],
           "tools_hint": ["web_search", "docker_exec", "fetch_url"]
         },
         {
           "agent_role": "network_analyst",
-          "task": "Capture traffic, identify API endpoints",
-          "success_criteria": "Full API map, auth flow documented",
+          "task": "Inspect traffic and map API endpoints",
+          "success_criteria": "Full API map and authentication flow documented",
           "dependencies": [],
-          "tools_hint": ["device_exec", "frida_run"]
+          "tools_hint": ["device_exec", "fetch_url"]
         }
       ]
     },
     {
       "turn": 2,
       "objective": "Deep Reverse Engineering",
-      "milestone": "Source decompiled, secrets extracted, attack surface mapped",
+      "milestone": "Source decompiled, configurations inspected, attack surface mapped",
       "execution_mode": "parallel",
       "assignments": [
         {
           "agent_role": "malware_analyst",
-          "task": "Decompile APK, analyze source, find secrets",
-          "success_criteria": "Extracted API keys, auth logic, vuln classes identified",
+          "task": "Decompile package, inspect source code, and audit hardcoded secrets",
+          "success_criteria": "Authentication logic, exposed keys, and risky classes documented",
           "dependencies": ["recon_specialist"],
           "tools_hint": ["docker_exec", "read_file"]
         }
@@ -131,35 +131,35 @@ Nexus co **3 cap do** phan tach task:
 }
 ```
 
-### Logic Phan Chia Turns:
+### Turn Structuring Rules
 
+```text
+Orchestrator planning principles:
+1. First turn ALWAYS gathers information (recon, research, workspace inspection)
+2. Middle turns analyze, build, verify, and iterate
+3. Final turn verifies deliverables and consolidates reporting
+
+Each turn specifies:
+- objective: concise one-sentence goal
+- milestone: measurable definition of turn completion
+- execution_mode: parallel (default) or sequential (dependency-ordered)
+- assignments: actionable per-agent tasks
 ```
-Orchestrator su dung nhan thuc:
-1. Turn dau LUON la "gather information" (recon, research, read)
-2. Turn giua la "analyze + attempt" (RE, exploit, synthesize)
-3. Turn cuoi la "verify + report" (test, consolidate, write)
 
-Moi turn co:
-- objective: muc tieu ro rang (1 cau)
-- milestone: dau hieu "xong turn" (measurable)
-- execution_mode: parallel (mac dinh) hoac sequential (co dependency)
-- assignments: task cu the cho tung agent
-```
+### Team Size & Turn Guidelines
 
-### Quy Tac So Agent & Turns:
-
-| Complexity | Agents | Turns | Logic |
-|-----------|--------|-------|-------|
-| simple | 1 | 1 | Question → 1 researcher → done |
-| medium | 2-3 | 2-4 | Research → Analyze → Synthesize |
-| complex | 3-7 | 3-10 | Multi-domain, iterative refinement |
-| expert | 3-7+ | 3-10+ | + Divergent Thinking + Debate pattern |
+| Complexity | Agents | Turns | Pattern |
+|------------|--------|-------|---------|
+| `simple` | 1 | 1 | Direct question → 1 specialist → done |
+| `medium` | 2–3 | 2–4 | Research → Analyze → Synthesize |
+| `complex` | 3–7 | 3–10 | Multi-domain iterative refinement |
+| `expert` | 3–7+ | 3–10+ | Divergent Thinking + Structured Debate |
 
 ---
 
 ## 3. Level 2: Within-Turn Agent Assignments
 
-### Data Structure:
+### Data Structure
 
 ```python
 @dataclass
@@ -168,49 +168,49 @@ class AgentAssignment:
     agent_name: str           # "App Pentester"
     task_description: str     # Actionable task text
     success_criteria: str     # Measurable outcome
-    dependencies: list[str]   # ["recon_specialist"] = phai doi
-    tools_hint: list[str]     # Goi y tools nen dung
+    dependencies: list[str]   # ["recon_specialist"] = must wait for upstream agent
+    tools_hint: list[str]     # Suggested tools
 ```
 
-### Execution Modes:
+### Execution Modes
 
-#### Parallel Mode (default):
-```
+#### Parallel Mode (Default)
+```text
 Turn 1 (parallel):
   ┌── Agent A starts ──────────────────────────────────┐
-  ├── Agent B starts ──────────────────────────────────┤  (dong thoi)
+  ├── Agent B starts ──────────────────────────────────┤  (concurrent)
   └── Agent C starts ──────────────────────────────────┘
-  
+
   Semaphore: max 3 concurrent LLM calls (configurable)
-  Context: Agents thay peers' thinking (tu discussion phase)
-           KHONG thay peers' tool results (chua co)
+  Context: Agents see peers' thinking (from Discussion phase),
+           but not peers' tool outputs (not yet completed).
 ```
 
-#### Sequential Mode (with dependencies):
-```
+#### Sequential Mode (Dependency-Ordered)
+```text
 Turn 2 (sequential):
   Agent A (no deps) ─────→ Result A posted to ContextSharing
        │
        └──→ Agent B (depends_on: A) ─────→ Result B
                 │
                 └──→ Agent C (depends_on: A, B) ─────→ Result C
-  
-  Context: Agent B thay output cua Agent A (5KB capped)
-           Agent C thay output cua A va B
+
+  Context: Agent B receives Agent A's output (5 KB capped).
+           Agent C receives outputs of both A and B.
 ```
 
-### Topological Sort (dependency resolution):
+### Topological Sort (Dependency Resolution)
 
 ```python
 def _order_by_dependencies(assignments):
     """
-    Input: [A(deps=[]), B(deps=["A"]), C(deps=["A","B"])]
-    Output: [A, B, C]  — in dependency order
-    
+    Input:  [A(deps=[]), B(deps=["A"]), C(deps=["A", "B"])]
+    Output: [A, B, C]  — ordered by dependency satisfaction
+
     Algorithm:
-    1. Find assignments with all deps resolved → add to "ready"
-    2. Mark resolved, remove from remaining
-    3. Repeat until empty or circular (fallback: original order)
+    1. Select assignments whose dependencies are all resolved → append to "ready"
+    2. Mark resolved and remove from remaining
+    3. Repeat until empty or cycle detected (fallback: preserve original order)
     """
 ```
 
@@ -218,84 +218,84 @@ def _order_by_dependencies(assignments):
 
 ## 4. Level 3: Subtask Delegation
 
-### Khi nao agent delegate?
-Agent TU QUYET DINH goi tool `delegate_task()` khi:
-- Sub-problem qua phuc tap cho 1 agent
-- Can tool set khac (vd: agent la researcher nhung can coding)
-- Can execution isolation (khong anh huong main task)
+### When does an agent delegate?
+An agent invokes `delegate_task()` autonomously when:
+- A sub-problem is too complex for a single turn worker
+- A different toolset or domain role is required (e.g., a researcher delegating code implementation)
+- Isolated execution is needed without polluting the parent task context
 
-### Mechanism:
+### Mechanism
 
-```
-Parent Agent (trong turn execution)
+```text
+Parent Agent (during turn execution)
     │
-    ▼ goi delegate_task(description="Decompile APK and find secrets")
+    ▼ calls delegate_task(description="Decompile package and audit configs")
     │
-    ├── 1. Doc parent context (TASK_BRIEF, TODO, ACTIVITY[-4KB])
-    ├── 2. Tao subtask_id moi
-    ├── 3. Spawn SubagentDelegator (new orchestrator instance)
-    │       └── Chay turn loop rieng (budget: max_iterations)
-    │       └── Tools: subset tu parent (filtered)
+    ├── 1. Read parent context (TASK_BRIEF, TODO, ACTIVITY[-4KB])
+    ├── 2. Create isolated subtask_id
+    ├── 3. Spawn SubagentDelegator (nested orchestrator instance)
+    │       └── Runs isolated turn loop (budget: max_iterations)
+    │       └── Tools: filtered subset from parent
     │       └── Timeout: configurable
-    ├── 4. Subtask hoan thanh → return result
-    ├── 5. Merge subtask ACTIVITY vao parent ACTIVITY.md
-    └── 6. Cleanup subtask workspace
+    ├── 4. Subtask completes → return structured result
+    ├── 5. Merge subtask ACTIVITY into parent ACTIVITY.md
+    └── 6. Clean up temporary subtask workspace
 ```
 
-### Constraints:
-- **Max depth: 3** (task → subtask → sub-subtask)
-- **Context injection**: Subtask nhan parent's TASK_BRIEF + TODO + ACTIVITY tail
-- **Result merge**: Max 8KB tu subtask activity
-- **Workspace isolation**: Subtask co workspace rieng, xoa sau merge
+### Constraints
+- **Max depth: 3** (`task → subtask → sub-subtask`)
+- **Context injection**: Subtask inherits parent's `TASK_BRIEF`, `TODO`, and `ACTIVITY` tail
+- **Result merge**: Up to 8 KB merged back into parent activity log
+- **Workspace isolation**: Dedicated workspace cleaned up upon merge
 
-### Tool Schema:
+### Tool Schema
 
 ```python
 delegate_task(
-    description: str,      # Mo ta sub-task
-    context: str = "",     # Them context (optional)
-    max_iterations: int = 5,  # Budget cho sub-orchestrator
-    tools: list[str] = [], # Gioi han tools (empty = all)
-    timeout: int = 300,    # Timeout giay
+    description: str,         # Sub-task description
+    context: str = "",        # Optional extra context
+    max_iterations: int = 5,  # Turn budget for sub-orchestrator
+    tools: list[str] = [],    # Optional tool allowlist (empty = inherit)
+    timeout: int = 300,       # Timeout in seconds
 )
 ```
 
 ---
 
-## 5. Luong Du Lieu Chi Tiet
+## 5. Detailed Data Flow
 
-### Flow tu User Message → Sub-Tasks:
+### End-to-End Request Flow
 
-```
-USER: "Reverse engineer app, find RCE, bypass auth"
+```text
+USER: "Audit application X, identify vulnerabilities, and verify fixes"
     │
     ▼ ══════════════════════════════════════════════
     │ Phase 0: Smart Context Aggregation
-    │ (Memory + KG + RAG + XSkill → 8KB context)
+    │ (Memory + KG + RAG + XSkill → 8 KB context)
     ▼ ══════════════════════════════════════════════
     │ Phase 1: Orchestrator Planning
-    │ 
+    │
     │ LLM Input:
     │   system: planning prompt (agent catalog, rules, patterns)
-    │   user: message + memory_context
+    │   user:   message + memory_context
     │
     │ LLM Output (JSON):
-    │   intent: "security audit + RE + exploitation"
+    │   intent: "security audit + static analysis + verification"
     │   type: "security"
     │   complexity: "expert"
     │   agents: [recon, malware_analyst, pentester, exploit_dev]
-    │   plan: [turn1: recon, turn2: RE, turn3: exploit, turn4: report]
+    │   plan: [turn1: recon, turn2: RE, turn3: verify, turn4: report]
     │
     ▼ ══════════════════════════════════════════════
     │ Phase 1.5: Divergent Thinking (expert tasks only)
     │
     │ 3 parallel thinkers (temp 1.0):
-    │   - Minimalist: "Chi can decompile + grep secrets, 2 turns"
-    │   - Unconventional: "Dung Frida hook truc tiep, skip decompile"
-    │   - Reverse: "Bắt đầu từ exploit → trace ngược về vuln"
+    │   - Minimalist: "Decompile and scan secrets in 2 focused turns"
+    │   - Unconventional: "Instrument runtime endpoints first, skip static boilerplate"
+    │   - Reverse: "Start from high-impact sinks and trace backward to entry points"
     │
-    │ Selector (temp 0.3): chon hybrid strategy
-    │ → Inject strategy vao first turn assignments
+    │ Selector (temp 0.3): picks hybrid strategy
+    │ → Injects strategy into Turn 1 assignments
     │
     ▼ ══════════════════════════════════════════════
     │ Phase 2: Create Workers (1 per agent role)
@@ -305,52 +305,52 @@ USER: "Reverse engineer app, find RCE, bypass auth"
     │ │ TURN 1                                   │
     │ │                                          │
     │ │ Thinking Phase (parallel):               │
-    │ │   recon_specialist: "Se search Play Store│
-    │ │     + download APK + enum domains"       │
-    │ │   network_analyst: "Se setup proxy +     │
-    │ │     capture login traffic"               │
+    │ │   recon_specialist: "Collect metadata    │
+    │ │     and enumerate endpoints"             │
+    │ │   network_analyst: "Capture auth flow    │
+    │ │     and map API routes"                  │
     │ │                                          │
     │ │ Discussion Phase (parallel):             │
-    │ │   recon → network: "Se share APK khi co" │
-    │ │   network → recon: "Can package name"    │
+    │ │   recon → network: "Will share artifacts"│
+    │ │   network → recon: "Need package ID"     │
     │ │                                          │
     │ │ Execution Phase (parallel, sem=3):       │
-    │ │   recon: docker_exec("jadx...")          │
-    │ │   network: frida_run(ssl_bypass, pkg)    │
+    │ │   recon: docker_exec("jadx ...")         │
+    │ │   network: fetch_url(...)                │
     │ │                                          │
     │ │ → Turn Result: [AgentResult, ...]        │
     │ └──────────────────────────────────────────┘
     │
     ▼ ══════════════════════════════════════════════
     │ Evolution Agent (temp 1.0):
-    │   "Blind spot: chua check native .so files"
+    │   "Blind spot: native .so libraries not yet inspected"
     │   severity: 0.6
     │
     ▼ ══════════════════════════════════════════════
     │ Orchestrator Evaluation:
     │
     │ Input:
-    │   - Accumulated briefing (user request + all accomplishments + gaps)
-    │   - Turn 1 results (8KB/agent capped)
+    │   - Accumulated briefing (user request + accomplishments + gaps)
+    │   - Turn 1 results (8 KB/agent cap)
     │   - Evolution insights
     │
     │ Output (JSON):
     │   progress: 30%
     │   decision: "continue"
-    │   missing: ["native lib analysis", "actual exploit code"]
-    │   next_focus: "Deep RE on decompiled source + native libs"
+    │   missing: ["native library analysis", "reproducible verification script"]
+    │   next_focus: "Deep analysis of decompiled sources and native libs"
     │   next_assignments: [
     │     {role: "malware_analyst", task: "Analyze jadx output..."},
-    │     {role: "exploit_developer", task: "Write Frida bypass..."}
+    │     {role: "exploit_developer", task: "Write verification harness..."}
     │   ]
     │
     ▼ ══════════════════════════════════════════════
     │ plan_next_turn():
     │
     │ 1. Check stagnation (metacognitive override if stuck)
-    │ 2. Build AgentAssignment from evaluation.next_assignments
-    │ 3. Inject "prior work" context: "You previously accomplished: X"
-    │ 4. Inject failure warnings if agent failed 2+ times
+    │ 2. Build AgentAssignment list from evaluation.next_assignments
+    │ 3. Inject prior-work context ("Previously accomplished: X")
+    │ 4. Inject failure warnings if an agent failed 2+ consecutive turns
     │ 5. Return TurnPlan(turn_number=2, ...)
     │
     ▼ ══════════════════════════════════════════════
@@ -363,67 +363,57 @@ USER: "Reverse engineer app, find RCE, bypass auth"
 
 ---
 
-## 6. Cac Pattern Decomposition
+## 6. Decomposition Patterns
 
 ### Pattern 1: Standard (Default)
-
-```
+```text
 Turn 1: Research/Gather (parallel agents)
 Turn 2: Analyze/Process (parallel or sequential)
 Turn 3: Synthesize/Verify (sequential, single agent)
 Turn 4: Report/Deliver (single agent)
 ```
+**When to use:** Most research, coding, and analytical tasks.
 
-**Dung khi:** Hau het tasks (research, coding, analysis)
-
-### Pattern 2: Generation-Debate-Evolution
-
-```
-Turn 1: hypothesis_generator → propose ideas
-Turn 2: scientific_critic + idea_ranker → evaluate/score
-Turn 3: idea_evolver + proximity_mapper → refine + diversify
+### Pattern 2: Generation–Debate–Evolution
+```text
+Turn 1: hypothesis_generator → propose candidates
+Turn 2: scientific_critic + idea_ranker → evaluate & score
+Turn 3: idea_evolver + proximity_mapper → refine & diversify
 Turn 4: meta_reviewer → final synthesis
 ```
-
-**Dung khi:** Ideation, brainstorming, hypothesis testing
+**When to use:** Ideation, brainstorming, and hypothesis exploration.
 
 ### Pattern 3: Deep Research
-
-```
+```text
 Turn 1: researcher_A (topic 1) || researcher_B (topic 2) || researcher_C (topic 3)
-Turn 2: analyst → cross-cutting synthesis from all researchers
+Turn 2: analyst → cross-cutting synthesis across all researchers
 Turn 3: writer → comprehensive report
 ```
+**When to use:** Multi-source research and due diligence.
 
-**Dung khi:** Multi-source research, comprehensive analysis
-
-### Pattern 4: Security Audit (domain-specific)
-
-```
+### Pattern 4: Security Audit (Domain-Specific)
+```text
 Turn 1: recon_specialist + network_analyst (parallel)
 Turn 2: malware_analyst + vulnerability_researcher (parallel/sequential)
 Turn 3: pentester + exploit_developer (sequential)
 Turn 4: pentester → consolidated report
 ```
+**When to use:** Authorized security assessments (auto-detected).
 
-**Dung khi:** Security tasks (auto-detected)
-
-### Pattern 5: Build-Test-Fix (coding tasks)
-
+### Pattern 5: Build–Test–Fix (Engineering)
+```text
+Turn 1: developer → implement feature/fix
+Turn 2: qa_engineer → test, security_reviewer → audit
+Turn 3: developer → resolve Turn 2 findings
+Turn 4: developer → final verification & delivery
 ```
-Turn 1: developer → implement
-Turn 2: qa_engineer → test, security_reviewer → review
-Turn 3: developer → fix issues from T2
-Turn 4: developer → final delivery
-```
-
-**Dung khi:** Feature development, bug fixes
+**When to use:** Feature implementation and bug fixes.
 
 ---
 
 ## 7. Dependency & Ordering System
 
-### Cach Khai Bao Dependencies:
+### Declaring Dependencies
 
 ```json
 {
@@ -435,27 +425,27 @@ Turn 4: developer → final delivery
 }
 ```
 
-### Execution khi co dependencies:
+### Sequential Execution
 
 ```python
 # execution_mode = "sequential":
 ordered = _order_by_dependencies(assignments)
-# [recon (no deps), malware (dep: recon), exploit (dep: recon+malware)]
+# [recon (no deps), malware (dep: recon), exploit (dep: recon + malware)]
 
 for assignment in ordered:
     result = await worker.execute(assignment, shared_context)
-    context_sharing.add_result(result)  # visible cho agents sau
+    context_sharing.add_result(result)  # visible to downstream agents
 ```
 
-### Context Visibility:
+### Context Visibility
 
-| Agent | Thay duoc | Khong thay |
-|-------|-----------|------------|
-| recon (chay truoc) | Khong ai | - |
-| malware (sau recon) | recon output (5KB) | - |
-| exploit (sau ca 2) | recon output + malware output | - |
+| Agent | Sees | Does Not See |
+|-------|------|--------------|
+| `recon` (runs first) | None | — |
+| `malware` (after `recon`) | `recon` output (5 KB cap) | — |
+| `exploit` (after both) | `recon` + `malware` outputs | — |
 
-### Parallel voi Dependency (hybrid):
+### Hybrid Parallel + Dependencies
 
 ```json
 {
@@ -467,208 +457,129 @@ for assignment in ordered:
   ]
 }
 ```
-→ A va B chay parallel. C doi A xong moi chay.
-(Hien tai: neu mode = "parallel", TAT CA chay parallel bat ke deps.
-Deps chi duoc respect khi mode = "sequential".)
+Note: Currently, when `execution_mode == "parallel"`, all assignments launch concurrently regardless of `dependencies`; strict dependency ordering is enforced when `execution_mode == "sequential"`.
 
 ---
 
-## 8. Dynamic Replanning (Adaptive)
+## 8. Dynamic Replanning
 
-### Trigger: Sau moi turn evaluation
+### Trigger: After Every Turn Evaluation
 
 ```python
 # NexusOrchestrator.plan_next_turn(state, evaluation):
+# Source 1: LLM evaluation next_assignments
+# Source 2: Metacognitive override (when stagnant)
+# Source 3: Evolution insights (injected into next_turn_focus)
+# Source 4: Failure tracker (injects retry warnings)
 
-# Source 1: LLM evaluation noi "next_assignments = [...]"
-# Source 2: Metacognitive override (khi stagnant)
-# Source 3: Evolution insights (inject vao focus)
-# Source 4: Failure tracker (inject warning)
-
-# Logic:
 if evaluation.is_complete:
     return None  # done
 
 if stagnation_detected:
-    → MetacognitiveAgent.analyze_blockage()
-    → Override assignments with breakthrough action
+    # MetacognitiveAgent.analyze_blockage()
+    # Override assignments with breakthrough action
 
 assignments = evaluation.next_assignments
 if not assignments:
-    → Reassign ALL agents with focus on missing_items
+    # Reassign all active agents to target missing_items
 
-for each assignment:
-    inject "prior work" context
-    inject failure warnings if applicable
+for assignment in assignments:
+    # Inject prior-work context and failure warnings if applicable
 
 return TurnPlan(...)
 ```
 
-### Khi nao thay doi plan hoan toan?
+### When Plans Change Completely
 
-1. **Stagnation** (progress < 5% delta for 3+ turns):
-   → MetacognitiveAgent phan tich root cause
-   → Override assignments completely
-   → Emit event "metacognitive_insight" cho frontend
-
-2. **Agent failure** (2+ consecutive):
-   → Inject strategy change warning
-   → May reassign to different agent role
-
-3. **Evolution severity >= 0.8**:
-   → Block completion
-   → Force continue with Evolution's suggestions
-
-4. **User cancellation**:
-   → Break loop, collect partial output
+1. **Stagnation** (`progress_delta < 5%` for 3+ consecutive turns): `MetacognitiveAgent` diagnoses the root cause, overrides assignments, and emits `metacognitive_insight` to the frontend.
+2. **Repeated Agent Failure** (2+ consecutive failures): Injects a strategy-pivot warning or reassigns to a different specialist role.
+3. **Evolution Severity `>= 0.8`**: Blocks premature completion and forces another turn incorporating Evolution recommendations.
+4. **User Cancellation**: Breaks cleanly out of the turn loop and collects partial deliverables.
 
 ---
 
-## 9. Diem Yeu Hien Tai & Giai Phap
+## 9. Current Limitations & Mitigations
 
-### Van de 1: Planning chi reactive, khong co look-ahead
+### Limitation 1: Reactive Planning Without Look-Ahead
+- **Current**: Next-turn planning relies primarily on the immediately preceding evaluation.
+- **Impact**: A strategy chosen in Turn 2 may hit an avoidable dead end by Turn 4.
+- **Mitigation**: Include a 2–3 turn strategic forecast inside evaluation prompts so dead ends trigger early pivots.
 
-**Hien tai:** Plan turn tiep chi dua tren evaluation turn vua xong.
-Khong co "nhin xa" de optimize toan bo path.
+### Limitation 2: Single-Turn Dependency Scope
+- **Current**: `dependencies` only reference peer roles within the same turn.
+- **Impact**: Cross-turn handoffs rely on `previous_turns` summaries (6 KB cap).
+- **Mitigation**: `get_accumulated_briefing()` and the `ALREADY COMPLETED` ledger ensure downstream turns know all prior milestones.
 
-**Hau qua:** Có thể chọn strategy turn 2 mà biết trước sẽ fail ở turn 4.
+### Limitation 3: No Turn Rollback / Backtracking
+- **Current**: Completed turns cannot be undone in place; corrections happen in Turn `N+1`.
+- **Impact**: Misguided turns consume budget until corrected.
+- **Mitigation**: `MetacognitiveAgent` detects unproductive loops and resets the execution strategy from the next turn.
 
-**Giai phap:** Thêm "strategic forecast" trong evaluation — LLM predict
-2-3 turns ahead, adjust current plan if forecast shows dead-end.
+### Limitation 4: Sequential Turns Across Boundaries
+- **Current**: Agents parallelize within a turn, but Turn `N+1` waits for Turn `N` to evaluate.
+- **Future Direction**: Pipeline overlapping (e.g., drafting sections while verification finishes).
 
----
+### Limitation 5: Opt-In Subtask Delegation
+- **Current**: Workers decide when to call `delegate_task()`; the Orchestrator does not auto-delegate.
+- **Mitigation**: Prompt hints encourage delegation for isolated multi-step or cross-domain sub-problems.
 
-### Van de 2: Dependencies chi trong 1 turn
-
-**Hien tai:** Dependencies la list[agent_role] TRONG CUNG TURN.
-Khong co cross-turn dependency (vd: "Turn 3 assignment X depends on Turn 2 result Y").
-
-**Hau qua:** Cross-turn context chi qua `previous_turns` summary (6KB).
-Agent turn 3 co the khong thay detail tu turn 1.
-
-**Giai phap da implement:** `get_accumulated_briefing()` + "ALREADY COMPLETED" section.
-Agent biet tat ca da lam duoc. Nhung khong co explicit data dependency graph.
-
----
-
-### Van de 3: Khong co backtracking
-
-**Hien tai:** Turn da evaluation xong → khong the "undo".
-Neu turn 2 di sai huong, chi co the "fix o turn 3+", khong quay lai turn 2.
-
-**Hau qua:** Wasted turns (nhu case 66096be8: 8/17 turns = 0 output).
-
-**Giai phap:** Metacognitive Agent detect sai huong → override plan hoan toan.
-Khong backtrack turn cu, nhung se "restart approach" tu turn moi.
+### Limitation 6: Heuristic Progress Estimation
+- **Current**: `progress_pct` is LLM-estimated rather than purely deterministic.
+- **Mitigation**: Guardrails enforce a minimum floor (`< 80%` never completes), positive-delta continuation (`> 5%`), and Evolution severity vetoes (`>= 0.8`).
 
 ---
 
-### Van de 4: Parallel turns khong co
+## 10. Real-World Example
 
-**Hien tai:** Turns chay SEQUENTIAL. Within-turn agents can parallel,
-nhung GIUA cac turns la sequential (phai doi turn N xong moi chay N+1).
-
-**Hau qua:** Cham. 5 turns x 3 min/turn = 15 min. Neu pipeline duoc thi < 10 min.
-
-**Giai phap tuong lai:** Pipeline parallelism:
-- Turn N agents thinking → Turn N-1 agents writing report (dong thoi)
-- "Speculative execution": start turn N+1 early, discard if N changes plan
-
----
-
-### Van de 5: Delegation khong tu dong
-
-**Hien tai:** Agent phai TU QUYET DINH goi `delegate_task()`.
-Orchestrator KHONG BAO GIO tu dong delegate.
-
-**Hau qua:** Agents hiem khi delegate (khong nghi toi), dan den 1 agent
-lam qua nhieu viec trong 1 turn.
-
-**Giai phap:** Orchestrator co the tu dong delegate khi:
-- Assignment qua phuc tap (nhieu sub-steps)
-- Agent da fail 2+ times (delegate cho agent khac)
-- Cross-domain work (delegate domain X cho specialist)
-
----
-
-### Van de 6: Progress estimation la heuristic
-
-**Hien tai:** LLM estimate `progress_pct` — khong co metric khach quan.
-Co the: LLM noi 80% nhung thuc te chi 30%.
-
-**Hau qua:** Premature completion hoac infinite loops.
-
-**Giai phap hien tai:**
-- Floor: < 80% → never complete
-- Delta check: if climbing > 5% → continue
-- Evolution override: severity >= 0.8 → block completion
-
----
-
-## 10. Vi Du Thuc Te
-
-### Case: Task `66096be8` (ReelShort Audit — 17 turns)
+### Case Study: Multi-Turn Mobile Audit (17 Turns → 3–5 Turns)
 
 **Original Plan:**
-```
+```text
 Turn 1: Recon (recon + network) — parallel
-Turn 2: RE (malware_analyst + vuln_researcher) — parallel  
-Turn 3: Exploit (pentester + vuln_researcher) — parallel
-Turn 4: PoC Dev (exploit_developer) — sequential
+Turn 2: RE (malware_analyst + vuln_researcher) — parallel
+Turn 3: Verification (pentester + vuln_researcher) — parallel
+Turn 4: PoC & Remediation (exploit_developer) — sequential
 Turn 5: Report (pentester) — single
 ```
 
-**Actual Execution:** 17 turns vi:
-- Turn 2-3: Agents khong co tool de download/decompile (0 output)
-- Turn 4-5: Lai 0 output (van co approaches cu)
-- Turn 6: PIVOT to documentation-only (lam duoc!)
-- Turn 7: Quay lai approach cu (0 output)
-- Turn 8-17: Oscillate giua "work" va "0 output"
+**Observed Failure Mode (Pre-Upgrade):**
+17 turns were consumed because agents lacked tool availability awareness (`jadx`/`frida`), failed to inspect existing workspace directories (`apk_analysis/`), and oscillated between blocked commands and documentation fallbacks.
 
-**Root cause:** Khong co self-awareness (agent khong biet minh khong co jadx/frida)
-+ Khong co metacognition (khong hieu TAI SAO 0 output)
-+ Khong co workspace-aware (khong biet `apk_analysis/` da co san)
+**Expected Flow (With Self-Awareness + Metacognition):**
+```text
+Turn 1: Infrastructure Map confirms Docker & jadx availability.
+        Agent inspects workspace, detects existing artifacts, and runs decompilation.
+        → Concrete evidence produced in Turn 1.
 
-**Voi fixes hien tai, expected flow:**
-```
-Turn 1: Infrastructure Map → "Docker: AVAILABLE, jadx READY"
-         Agent: docker_exec("jadx -d /workspace/output app.apk")
-         Agent: list_files → sees apk_analysis/ exists → reads it
-         → REAL output from turn 1
+Turn 2: Agent reads decompiled outputs from Turn 1 and maps attack surface & findings.
 
-Turn 2: Agent checks workspace: "jadx_output da co tu turn 1"
-         Agent: read + analyze decompiled source
-         → Findings, secrets, attack surface
+Turn 3: If hardware device is unavailable, MetacognitiveAgent pivots cleanly to
+        generating user-runnable verification scripts instead of retrying blocked commands.
 
-Turn 3: (If stuck) Metacognition: "Root cause: khong co device cho Frida.
-         Reframe: produce scripts for user to run. 
-         Action: write complete toolkit scripts."
-         → Deliverables as user-runnable scripts
-
-Total: 3-5 turns thay vi 17.
+Total: 3–5 focused turns instead of 17.
 ```
 
 ---
 
-## Phu Luc A: Data Models
+## Appendix A: Core Data Models
 
 ```python
 @dataclass
 class TurnPlan:
     turn_number: int
-    objective: str                    # "What this turn achieves"
+    objective: str                    # What this turn achieves
     assignments: list[AgentAssignment]
     execution_mode: str = "parallel"  # "parallel" | "sequential"
-    milestone: str = ""               # "How we know turn succeeded"
+    milestone: str = ""               # Measurable turn success criterion
 
 @dataclass
 class AgentAssignment:
-    agent_role: str                   # "pentester"
-    agent_name: str                   # "App Pentester"
-    task_description: str             # Actionable task
+    agent_role: str                   # e.g., "pentester"
+    agent_name: str                   # e.g., "App Pentester"
+    task_description: str             # Actionable assignment
     success_criteria: str = ""        # Measurable outcome
-    dependencies: list[str] = []      # ["recon_specialist"]
-    tools_hint: list[str] = []        # ["docker_exec", "frida_run"]
+    dependencies: list[str] = []      # e.g., ["recon_specialist"]
+    tools_hint: list[str] = []        # e.g., ["docker_exec", "read_file"]
 
 @dataclass
 class TurnResult:
@@ -682,58 +593,54 @@ class EvaluationResult:
     turn_number: int
     agent_evaluations: list[dict]     # per-agent: completed, quality, notes
     contradictions: list[str]
-    missing_items: list[str]          # "what's still needed"
-    progress_pct: int                 # 0-100
+    missing_items: list[str]          # remaining gaps
+    progress_pct: int                 # 0–100
     is_complete: bool
     next_turn_focus: str              # strategic direction
-    next_assignments: list[dict]      # new work to assign
+    next_assignments: list[dict]      # next turn work
 ```
 
 ---
 
-## Phu Luc B: Prompt Instructions cho Decomposition
+## Appendix B: Decomposition Prompt Rules
 
-Orchestrator nhan prompt voi cac rules:
-
-```
+```text
 ## PLANNING RULES
-1. Start with minimum viable team — add agents only if truly needed
+1. Start with the minimum viable team — add agents only when truly needed
 2. Simple: 1 agent, 1 turn
-3. Research: 2-3 agents, 2-4 turns
-4. Complex: 3-7 agents, 3-10 turns
+3. Research: 2–3 agents, 2–4 turns
+4. Complex: 3–7 agents, 3–10 turns
 5. Each assignment MUST have measurable success criteria
 6. Mark dependencies explicitly (empty = independent)
-7. Prefer "parallel" when tasks independent
-8. Each turn MUST have clear milestone
-9. First turn gathers info; later turns synthesize & verify
+7. Prefer "parallel" when tasks are independent
+8. Each turn MUST define a clear milestone
+9. First turn gathers information; later turns synthesize and verify
 
-## EXECUTION PATTERNS:
+## EXECUTION PATTERNS
 - Standard: research → analysis → synthesis
 - Generation-Debate-Evolution: ideation tasks
-- Deep Research: comprehensive multi-source
-- (Choose or combine based on task nature)
+- Deep Research: comprehensive multi-source synthesis
 
-## THOROUGHNESS MANDATE:
-- COMPREHENSIVE — no shortcuts
-- Every aspect addressed (explicit AND implicit)
-- Plan VERIFICATION steps after data gathering
+## THOROUGHNESS MANDATE
+- Be comprehensive — take no shortcuts
+- Address both explicit and implicit requirements
+- Schedule explicit verification steps after data gathering
 ```
 
 ---
 
-## Phu Luc C: Comparison voi Alternatives
+## Appendix C: Comparison With Alternative Paradigms
 
-| Approach | Nexus (hien tai) | Tree-based (AutoGPT-style) | DAG-based (Langchain) |
-|----------|------------------|---------------------------|----------------------|
-| Structure | Sequential turns, parallel agents | Hierarchical sub-tasks | Directed Acyclic Graph |
-| Planning | Adaptive (per-turn) | Upfront (full tree) | Upfront (full DAG) |
-| Flexibility | Cao (replan moi turn) | Thap (fixed tree) | Trung binh |
-| Context | Shared board per turn | Isolated per subtask | Passed via edges |
-| Delegation | Optional (agent decides) | Built-in (parent→child) | Built-in (node→node) |
+| Dimension | Nexus (Turn-Based) | Tree-Based (AutoGPT-style) | DAG-Based (Workflow Graphs) |
+|-----------|--------------------|----------------------------|-----------------------------|
+| Structure | Sequential turns, parallel agents | Hierarchical task tree | Directed Acyclic Graph |
+| Planning | Adaptive per turn | Upfront full tree | Upfront static DAG |
+| Flexibility | High (replan every turn) | Low (rigid tree) | Medium |
+| Context | Shared board per turn + ledger | Isolated per subtask | Passed along edges |
+| Delegation | Optional (`delegate_task`) | Built-in parent→child | Built-in node→node |
 | Recovery | Metacognition + Evolution | Retry node | Retry edge |
-| Weakness | No backtracking, reactive | Rigid, no adaptation | Complex setup |
+| Trade-off | Reactive, no rollback | Rigid, poor adaptation | High upfront setup cost |
 
 ---
 
-*Generated: 2026-06-03*
-*Source: app/orchestration/ (pipeline, nexus_orchestrator, turn_executor, models, prompts)*
+*Source: `app/orchestration/` (`pipeline`, `nexus_orchestrator`, `turn_executor`, `models`, `prompts`)*

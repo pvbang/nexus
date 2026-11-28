@@ -1,7 +1,7 @@
 """
 Nexus - Chat Endpoints.
 
-Entry point chính cho user tương tác với hệ thống.
+Primary entrypoint for user chat interactions.
 Includes both REST (non-streaming) and SSE (streaming) endpoints.
 Also exposes Agent Intelligence endpoints (profiles, models).
 
@@ -52,10 +52,10 @@ async def send_message(
     user_id: str = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """
-    Gửi tin nhắn cho Core Agent (non-streaming).
+    Send a message to the Core Agent (non-streaming).
 
-    Core Agent sẽ phân tích, spawn agents nếu cần,
-    điều phối swarm và trả về kết quả.
+    Core Agent analyzes the request, spawns specialist agents as needed,
+    orchestrates execution, and returns the final response.
     """
     orchestrator = CoreOrchestrator(db)
     result = await orchestrator.process_user_request(

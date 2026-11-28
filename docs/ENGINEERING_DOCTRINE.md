@@ -96,6 +96,6 @@ reviews, or any fan-out followed by integration.
 
 ### Relationship to existing guidance
 - `CLAUDE.md` — LLM Guidelines (think before coding, surgical changes, verify).
-- `docs/HARNESS_ ENGINEERING.md` — harness-level engineering notes.
+- `docs/HARNESS_ENGINEERING.md` — harness-level engineering notes.
 - These doctrines were distilled from `src/open-source/deer-flow` during the
   2026-06 hardening port; see `MEMORY.md`: deerflow-comparison-2026-06.

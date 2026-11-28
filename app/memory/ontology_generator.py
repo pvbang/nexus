@@ -1,9 +1,9 @@
 """
 Nexus - Ontology Auto-Generation from Documents.
 
-Pattern từ MiroFish: ontology_generator.py
+Domain ontology generator for structured entity extraction
 Khi user uploads documents, LLM auto-generates optimal KG schema
-trước khi indexing vào knowledge graph.
+prior to indexing into the knowledge graph.
 
 Flow:
 1. Document text → LLM analyzes → extracts entity/relation types

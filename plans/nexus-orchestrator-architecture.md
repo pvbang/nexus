@@ -1,29 +1,29 @@
-# Thiết Kế Lại Kiến Trúc Thực Thi Hệ Thống Nexus
+# Nexus Execution Architecture Redesign
 
-## 1. Tổng Quan Vấn Đề Hiện Tại
+## 1. Overview of Legacy Issues
 
-### 1.1 Phân Tích Codebase Hiện Có
+### 1.1 Legacy Codebase Analysis
 
-| Module | Lines | Vấn đề |
+| Module | Lines | Issues |
 |--------|-------|--------|
-| `app/services/orchestrator.py` | 4,487 | Monolithic, `_agentic_pipeline` ~2500 dòng, 5+ nhánh conditional |
-| `app/debate/` | 22 files | Over-engineered, phức tạp không cần thiết |
-| `app/swarm/engine.py` | 3,332 | AgentRunner + phase machine + reflection quá phức tạp |
-| `app/core/deep_analysis.py` | 1,250 | Mode routing (single/multi/debate) gây rối |
-| `app/core/react_loop.py` | 1,637 | Tốt nhưng bị lạm dụng ở nhiều nơi |
-| `app/services/agent_spawner.py` | 1,731 | Templates tốt, logic spawn thừa |
+| `app/services/orchestrator.py` | 4,487 | Monolithic; `_agentic_pipeline` ~2,500 lines with 5+ conditional branches |
+| `app/debate/` | 22 files | Over-engineered with unnecessary abstraction layers |
+| `app/swarm/engine.py` | 3,332 | Overly complex `AgentRunner`, phase state machine, and reflection loops |
+| `app/core/deep_analysis.py` | 1,250 | Mode routing (`single`/`multi`/`debate`) caused unpredictable branching |
+| `app/core/react_loop.py` | 1,637 | Solid core loop, but overused in mismatched contexts |
+| `app/services/agent_spawner.py` | 1,731 | Strong agent templates, redundant spawning logic |
 
-### 1.2 Các Vấn Đề Logic Nghiêm Trọng
+### 1.2 Critical Logic Problems
 
-1. **Pipeline phân nhánh hỗn loạn**: `force_swarm` → debate → post-debate ReactLoop → delegation fallback → normal ReactLoop → legacy loop
-2. **Mode selection mâu thuẫn**: `deep_analysis` recommend mode, `_should_force_debate` override, delegation là fallback
-3. **Một method làm TẤT CẢ**: `_agentic_pipeline()` chứa planning, routing, execution, evaluation, reporting
-4. **Debate module 22 files** cho việc đơn giản là agents thảo luận với nhau
-5. **Không có turn-based coordination** rõ ràng - agents chạy rời rạc
+1. **Fragmented pipeline branching**: `force_swarm` → debate → post-debate ReactLoop → delegation fallback → normal ReactLoop → legacy loop.
+2. **Conflicting mode selection**: `deep_analysis` recommended a mode, `_should_force_debate` overrode it, and delegation acted as a fallback.
+3. **God method**: `_agentic_pipeline()` handled planning, routing, execution, evaluation, and reporting in one method.
+4. **Oversized debate module**: 22 files for structured peer critique between agents.
+5. **No clear turn-based coordination**: Agents executed in isolation without unified turn boundaries.
 
 ---
 
-## 2. Kiến Trúc Mới: Unified Turn-Based Pipeline
+## 2. New Architecture: Unified Turn-Based Pipeline
 
 ### 2.1 Flow Diagram
 
@@ -60,14 +60,14 @@ flowchart TD
 
 ### 2.2 Core Principles
 
-| Nguyên Tắc | Mô Tả |
-|-------------|--------|
-| **Single Pipeline** | Không phân nhánh easy/medium/hard/debate. MỌI request đi cùng 1 flow |
-| **Orchestrator Always Present** | Ngay cả task đơn giản cũng có Orchestrator + 1 agent |
-| **Turn-Based** | Mỗi turn có plan → think → discuss → execute → evaluate |
-| **Context Sharing** | Agents thấy thinking + results của nhau trong cùng turn |
-| **Append-Only Activity** | ACTIVITY.md không bao giờ bị truncated, chỉ append |
-| **Chunked Final Report** | Đọc từng phần 3 files → ghi từng phần FINAL_REPORT.md |
+| Principle | Description |
+|-----------|-------------|
+| **Single Pipeline** | No `easy`/`medium`/`hard`/`debate` branching. Every request runs through one unified flow. |
+| **Orchestrator Always Present** | Even simple tasks run with an Orchestrator plus 1 specialist agent. |
+| **Turn-Based** | Every turn executes Plan → Think → Discuss → Execute → Evaluate. |
+| **Context Sharing** | Agents inspect peers' reasoning and results within the same turn. |
+| **Append-Only Activity** | `ACTIVITY.md` is strictly append-only and never truncated. |
+| **Chunked Final Report** | Reads the 3 context files in chunks to synthesize `FINAL_REPORT.md` without losing details. |
 
 ---
 
@@ -148,48 +148,48 @@ class ExecutionState:
 
 ```python
 class NexusOrchestrator:
-    """Master Agent - điều phối toàn bộ lifecycle của một task.
+    """Master Agent — coordinates the entire lifecycle of a task.
     
     Responsibilities:
-    1. Phân tích user intent và lập kế hoạch
-    2. Chọn agents phù hợp từ AGENT_TEMPLATES
-    3. Tạo TASK_BRIEF.md và ROE.md
-    4. Phân công nhiệm vụ cho từng turn
-    5. Đánh giá kết quả sau mỗi turn
-    6. Quyết định khi nào task hoàn thành
+    1. Analyze user intent and build an execution plan
+    2. Select suitable specialist agents from AGENT_TEMPLATES
+    3. Create TASK_BRIEF.md and ROE.md
+    4. Assign tasks for each turn
+    5. Evaluate results after each turn
+    6. Decide when the task is complete
     """
     
     async def plan_task(self, message: str, context: dict) -> TurnPlan:
-        """Phân tích task, chọn agents, tạo plan đầu tiên."""
+        """Analyze the task, select agents, and generate the initial turn plan."""
         
     async def evaluate_turn(self, turn_result: TurnResult) -> EvaluationResult:
-        """Đánh giá kết quả turn, quyết định tiếp hay dừng."""
+        """Evaluate turn results and decide whether to continue or stop."""
         
     async def plan_next_turn(self, state: ExecutionState) -> Optional[TurnPlan]:
-        """Lập plan cho turn tiếp theo dựa trên evaluation."""
+        """Build the next turn plan based on the evaluation."""
         
     async def write_task_brief(self, message: str, plan: TurnPlan) -> None:
-        """Tạo TASK_BRIEF.md."""
+        """Write TASK_BRIEF.md."""
         
     async def write_roe(self, message: str, plan: TurnPlan) -> None:
-        """Tạo ROE.md - rules of engagement."""
+        """Write ROE.md — rules of engagement."""
 ```
 
 ### 3.4 TurnExecutor
 
 ```python
 class TurnExecutor:
-    """Quản lý execution của một turn.
+    """Manages execution of a single turn.
     
-    Flow mỗi turn:
-    1. Broadcast plan từ Orchestrator đến tất cả agents
-    2. Agents thinking phase (parallel)
-    3. Context sharing - agents thấy thinking của nhau
-    4. Agents discussion phase (optional challenges/supports)
-    5. Agents execution phase (tool calls)
-    6. Collect all results
-    7. Log to ACTIVITY.md
-    8. Return TurnResult cho Orchestrator evaluate
+    Per-turn flow:
+    1. Broadcast the Orchestrator plan to all assigned agents
+    2. Agent thinking phase (parallel)
+    3. Context sharing — agents view each other's reasoning
+    4. Agent discussion phase (challenges / supports)
+    5. Agent execution phase (tool calls)
+    6. Collect all agent results
+    7. Log everything to ACTIVITY.md
+    8. Return TurnResult for Orchestrator evaluation
     """
     
     async def execute_turn(self, plan: TurnPlan, state: ExecutionState) -> TurnResult:
@@ -209,14 +209,14 @@ class TurnExecutor:
 
 ```python
 class AgentWorker:
-    """Individual agent - nhận nhiệm vụ, suy nghĩ, thực hiện.
+    """Individual specialist agent — receives an assignment, reasons, and executes.
     
-    Mỗi agent:
-    - Có identity từ AGENT_TEMPLATES (role, expertise, personality)
-    - Nhận context từ ContextSharing (other agents' thinking + results)
-    - Produce thinking (reasoning about the task)
-    - Can challenge/support other agents
-    - Execute tools to complete assigned task
+    Each agent:
+    - Has an identity from AGENT_TEMPLATES (role, expertise, personality)
+    - Receives context from ContextSharing (other agents' thinking and results)
+    - Produces structured thinking (reasoning about the task)
+    - Can challenge or support peer agents
+    - Executes tools to complete its assigned task
     """
     
     async def think(self, assignment: AgentAssignment, shared_context: dict) -> AgentThinking:
@@ -233,12 +233,12 @@ class AgentWorker:
 
 ```python
 class ContextSharing:
-    """Quản lý context sharing giữa các agents trong một turn.
+    """Manages context sharing across agents within a turn.
     
-    Mỗi agent có thể thấy:
-    - Thinking của tất cả agents khác (trong turn hiện tại)
-    - Tool results của agents đã execute xong (nếu sequential)
-    - Summary của các turns trước (từ ACTIVITY.md)
+    Each agent can observe:
+    - All peer agents' thinking (for the current turn)
+    - Tool results from completed upstream agents (in sequential mode)
+    - Summaries of previous turns (derived from ACTIVITY.md)
     """
     
     def add_thinking(self, agent_role: str, thinking: AgentThinking) -> None:
@@ -293,18 +293,18 @@ class ActivityLogger:
 
 ```python
 class FinalReportGenerator:
-    """Tạo FINAL_REPORT.md từ 3 source files.
+    """Generates FINAL_REPORT.md from the 3 workspace source files.
     
-    Logic quan trọng:
-    1. Đọc TASK_BRIEF.md (thường ngắn, đọc 1 lần)
-    2. Đọc ROE.md (thường ngắn, đọc 1 lần)
-    3. Đọc ACTIVITY.md theo chunks (có thể rất dài)
-       - Mỗi chunk ~8000 chars
-       - Tổng hợp thông tin từ chunk → ghi vào FINAL_REPORT.md
-    4. Sau khi đọc xong tất cả → đọc lại FINAL_REPORT.md
-    5. Kiểm tra tính đầy đủ, bổ sung nếu thiếu
+    Key logic:
+    1. Read TASK_BRIEF.md (typically concise, single read)
+    2. Read ROE.md (typically concise, single read)
+    3. Read ACTIVITY.md in chunks (can grow very large)
+       - Each chunk ~8,000 chars
+       - Synthesize chunk findings into FINAL_REPORT.md incrementally
+    4. After reading all chunks, review FINAL_REPORT.md as a whole
+    5. Verify completeness and fill in any missing findings
     
-    Đảm bảo: Không mất thông tin nào từ 3 source files.
+    Guarantee: No critical information from the 3 source files is dropped.
     """
     
     async def generate(self, task_id: str) -> str:

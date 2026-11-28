@@ -1,4 +1,4 @@
-"""Unified document rendering — Markdown là nguồn duy nhất.
+"""Unified document rendering — Markdown as the single source of truth.
 
 Public API:
     markdown_to_html, render_pdf, render_docx, render_xlsx,
@@ -14,7 +14,7 @@ __all__ = [
 ]
 
 
-def __getattr__(name):  # lazy import engines (tránh import nặng khi chỉ cần HTML)
+def __getattr__(name):  # lazy-import heavy engines when only HTML is needed
     if name == "render_pdf":
         from app.documents.pdf import render_pdf
         return render_pdf

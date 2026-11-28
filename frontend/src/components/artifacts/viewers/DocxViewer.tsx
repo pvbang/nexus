@@ -47,7 +47,10 @@ export function DocxViewer({ filePath, taskId }: DocxViewerProps) {
   }, [filePath, taskId]);
 
   useEffect(() => {
-    loadDocument();
+    const timer = setTimeout(() => {
+      void loadDocument();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadDocument]);
 
   if (error) {

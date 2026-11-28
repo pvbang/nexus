@@ -1,13 +1,13 @@
 """
 Nexus - Iteration Controller.
 
-Quản lý vòng lặp iterative refinement:
+Manages the iterative refinement loop:
 Build → Test → Fix → Preview → Evaluate → (loop or done)
 
 Safety mechanisms:
 - Max iterations (default 10)
 - Quality threshold (default 0.85)
-- Stall detection: nếu N iterations liên tiếp không có progress → stop
+- Stall detection: halts if N consecutive iterations show no progress
 - Budget tracking: count LLM calls, time elapsed
 """
 
@@ -85,14 +85,14 @@ class _IterationRecord:
 
 
 class IterationController:
-    """Quản lý vòng lặp iterative refinement.
+    """Manages iterative build/QA refinement cycles.
 
     Build → Test → Fix → Preview → Evaluate → (loop or done)
 
     Safety:
     - Max iterations (default 10)
     - Quality threshold (default 0.85)
-    - Stall detection: nếu 3 iterations liên tiếp không có progress → stop
+    - Stall detection: stops after 3 consecutive iterations without progress
     - Budget tracking: count LLM calls, time elapsed
     """
 
@@ -124,7 +124,7 @@ class IterationController:
         test_result: TestResult | None = None,
         visual_results: list[VisualQAResult] | None = None,
     ) -> IterationDecision:
-        """Đánh giá kết quả iteration hiện tại.
+        """Evaluate the outcome of the current iteration.
 
         Returns IterationDecision:
         - action: "continue" | "completed" | "stalled" | "max_reached"
@@ -181,7 +181,7 @@ class IterationController:
         issues: list[dict[str, Any]],
         project_context: str = "",
     ) -> list[FixPlan]:
-        """LLM phân tích issues → lên kế hoạch fix.
+        """Use LLM to analyze detected issues and draft a fix plan.
 
         Returns list[FixPlan] sorted by estimated_impact (high first).
         """
@@ -277,7 +277,7 @@ class IterationController:
         visual_results: list[VisualQAResult] | None = None,
         fixes_applied: int = 0,
     ) -> None:
-        """Record kết quả iteration vào state."""
+        """Record the iteration results into pipeline state."""
         self.state.iteration_number += 1
         quality = self._calculate_quality(build_result, test_result, visual_results)
 
@@ -334,10 +334,10 @@ class IterationController:
     # ------------------------------------------------------------------
 
     def _detect_stall(self) -> bool:
-        """Detect nếu quality không cải thiện sau N iterations.
+        """Detect whether quality failed to improve over the last N iterations.
 
-        Returns True nếu last `stall_limit` iterations có quality
-        không tăng (delta < 0.01).
+        Returns True if the last `stall_limit` iterations show no quality
+        improvement (delta < 0.01).
         """
         if len(self._history) < self.stall_limit:
             return False
@@ -362,7 +362,7 @@ class IterationController:
         test: TestResult | None,
         visual: list[VisualQAResult] | None,
     ) -> float:
-        """Tính quality score tổng hợp.
+        """Compute the aggregate quality score.
 
         Weights:
         - Build success: 40%
